@@ -375,7 +375,7 @@ const zhMessages = {
   // description（default-rules.ts 保持上游中文数据原样，不随语言改写存储）
   builtinRuleDescriptions: {
     'builtin-autopair-jump': '输入右侧配对符号时自动跳过，避免重复插入',
-    'builtin-cjk-quote-key': '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+    'builtin-cjk-quote-key': '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
     'builtin-autopair-delete': '删除全角括号/引号时同时删除配对',
     'builtin-conv-backtick': '连续中文间隔号 ·· 转行内代码',
     'builtin-conv-codeblock': '行内代码中继续输入 · 升级为代码块',

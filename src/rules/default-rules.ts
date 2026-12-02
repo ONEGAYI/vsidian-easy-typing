@@ -50,7 +50,7 @@ export const DEFAULT_BUILTIN_RULES: (SimpleRule & { id: string })[] = [
     options: 'rF',
     priority: 10,
     enabled: false,
-    description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+    description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
   },
   {
     id: 'builtin-autopair-delete',
@@ -250,6 +250,11 @@ export interface StripRetiredResult {
 // 同入口）对「可证明未改写」的旧条目做内容感知升级：与被取代定义内容
 // 一致（enabled 差异不算改写）→ 换成现役定义并保留 enabled；改写过的
 // 原样保留。
+//
+// 只改 description 的演化不登记在此：展示层按 id 走 i18n 映射，磁盘旧文案
+// 不呈现给用户。description 计入内容签名——此后演化该规则时登记的被取代
+// 定义带着当时的 description，此前只改过文案的旧安装条目与它签名不等，
+// 不会被认作「未改写」（对照表按 id 也只留一条签名）。
 
 /** #56 出厂定义演化前的被取代定义快照（升级判定对照） */
 export const SUPERSEDED_BUILTIN_RULES: readonly (SimpleRule & { id: string })[] = [

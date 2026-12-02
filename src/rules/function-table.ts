@@ -95,7 +95,7 @@ export function readQuoteContextChar(
   return text[pos]!
 }
 
-/** 中文单双引号键：已有同类闭引号先跳过；空白新起点收到右引号才补对。 */
+/** 中文单双引号键：已有同类闭引号先跳过；左侧没有待闭合引号时，右引号补成一对。 */
 const cjkQuoteKey: TextTransformFn = (leftMatches, rightMatches, context) => {
   const { docText, selection, inserted, isProseAt } = context
   if (inserted !== leftMatches[0] || !/^[“”‘’]$/.test(inserted)) return
@@ -114,45 +114,26 @@ const cjkQuoteKey: TextTransformFn = (leftMatches, rightMatches, context) => {
     }
   }
   if (!isProseAt?.(from)) return
-  const pendingClosers = { '”': 0, '’': 0 }
-  let precedingClose: '”' | '’' | undefined
+  let pendingClosers = 0
   let scanFrom = from - 1
-  const readPrevious = () => scanFrom < 0 ? '\n' : readQuoteContextChar(docText, scanFrom--, budget)
-  if (!skip) {
-    let last = readPrevious()
-    while (last === ' ' || last === '\t') last = readPrevious()
-    if (last !== '\n') return
-
-    // 上一行只需核对末尾。略过尾部空白，但不越过换行，也不回读已经检查的字符。
-    last = readPrevious()
-    while (last !== undefined && last !== '\n' && /\s/.test(last)) last = readPrevious()
-    if (last !== '\n') {
-      if ((last !== '”' && last !== '’') || !isProseAt(scanFrom + 1)) return
-      precedingClose = last
-      pendingClosers[last] = 1
-    }
-  }
-
-  // 同一遍反扫既找当前引号的左端，也确认上一行末端的闭引号确实结束了引文。
-  let precedingPaired = precedingClose === undefined
+  // 反扫找当前引号的左端：同类闭引号等它的开引号，开引号没有闭引号可配即
+  // 引文尚未闭合——保留输入（越过分支改为吃掉刚键入的一端）。异类引号与
+  // 没有开引号的孤立闭引号都不拦住新对。
   while (scanFrom >= 0) {
     const i = scanFrom
-    const char = readPrevious()
+    const char = readQuoteContextChar(docText, scanFrom--, budget)
     if (char === undefined) return
     if (char !== '“' && char !== '”' && char !== '‘' && char !== '’') continue
     const family = char === '“' || char === '”' ? '”' : '’'
-    // 异类引号仅用于核对上一行末端的配对，不能拦住当前引号开启新对。
-    if (family !== close && (family !== precedingClose || precedingPaired)) continue
+    if (family !== close) continue
     const prose = isProseAt(i)
     if (prose === null) return
     if (!prose) continue
-    if (char === family) pendingClosers[family]++
-    else {
-      if (pendingClosers[family] === 0) return skip ? close : undefined
-      if (--pendingClosers[family] === 0 && family === precedingClose) precedingPaired = true
-    }
+    if (char === family) pendingClosers++
+    else if (pendingClosers === 0) return skip ? close : undefined
+    else pendingClosers--
   }
-  return !skip && precedingPaired ? open + '$0' + close : undefined
+  return skip ? undefined : open + '$0' + close
 }
 
 /** 上游 builtin-autopair-delete：删除开符号且右侧恰为配对端 → 连带删除 */

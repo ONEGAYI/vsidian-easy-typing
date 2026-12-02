@@ -380,7 +380,7 @@ export const enMessages: Messages = {
   // keeps the upstream Chinese data as-is; storage is never rewritten by language)
   builtinRuleDescriptions: {
     'builtin-autopair-jump': 'Skip over closing paired symbol to avoid duplicates',
-    'builtin-cjk-quote-key': 'Chinese quote key: open a pair at a blank paragraph or skip over an existing closing quote',
+    'builtin-cjk-quote-key': 'Chinese quote key: open a pair even with a closing quote, or skip over an existing closing quote',
     'builtin-autopair-delete': 'Delete both sides of full-width bracket/quote pairs',
     'builtin-conv-backtick': 'Double middle dot ·· converts to inline code',
     'builtin-conv-codeblock': 'Type · inside inline code to upgrade to code block',

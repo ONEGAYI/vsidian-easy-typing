@@ -131,6 +131,12 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
     '示例 `“` 他答：“甲”\n',
     '“甲\n乙”\n',
     '“甲” \t\n',
+    // 左侧没有待闭合引号即可开新对：同一行紧接完整引文之后与行内其他位置同样生效
+    '“甲”',
+    '他说：',
+    '甲乙 ',
+    '- “甲”',
+    '“甲”\n他说：',
   ])('默认关闭；启用后，%j 后定稿的右引号开新对', (prefix) => {
     const engine = buildFamilyEngine(family)
     const ctx = inputCtx(prefix + '”', prefix.length + 1, 'input.type.compose', '”')
@@ -184,14 +190,14 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
   })
 
   it.each([
-    ['“正文”', 4, 'input.type.compose'],
     ['“换行后闭合\n”', 8, 'input.type.compose'],
     ['“外层‘内层’\n”', 9, 'input.type.compose'],
     ['“尚未闭合\n\n“甲”\n”', 12, 'input.type.compose'],
-    ['末尾”\n”', 5, 'input.type.compose'],
-    ['末尾’\n”', 5, 'input.type.compose'],
     ['“甲\n\n”', 5, 'input.type.compose'],
     ['“甲“乙”\n\n”', 8, 'input.type.compose'],
+    ['“尚未闭合”', 6, 'input.type.compose'],
+    ['“甲””后有正文', 4, 'input.type.compose'],
+    ['“甲””　', 4, 'input.type'], // 行尾是全角空格：右侧只放行半角空格与制表符
     ['”后有正文', 1, 'input.type'],
     ['””', 1, 'input.type'],
     ['“甲”’', 3, 'input.type'],
@@ -200,6 +206,28 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
     const engine = buildFamilyEngine(family)
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx(text, pos, event, text[pos - 1]!))).toBeNull()
+  })
+
+  it.each([
+    ['末尾”\n', '”', '“”'],
+    ['末尾’\n', '”', '“”'],
+    ['末尾’\n', '’', '‘’'],
+  ])('上一行末尾的孤立闭引号不拦住新行开新对：%j 后输入 %s', (prefix, key, pair) => {
+    const engine = buildFamilyEngine(family)
+    engine.setEnabled(ruleId, true)
+    expect(plan(engine, inputCtx(prefix + key, prefix.length + 1, 'input.type.compose', key))).toEqual({
+      changes: [{ offset: prefix.length, length: 1, text: pair }],
+      selection: { anchor: prefix.length + 1, head: prefix.length + 1 },
+    })
+  })
+
+  it('同一行紧接完整引文之后，直接键入的右引号同样开新对', () => {
+    const engine = buildFamilyEngine(family)
+    engine.setEnabled(ruleId, true)
+    expect(plan(engine, inputCtx('“甲””', 4, 'input.type', '”'))).toEqual({
+      changes: [{ offset: 3, length: 1, text: '“”' }],
+      selection: { anchor: 4, head: 4 },
+    })
   })
 
   it('多字定稿以引号结尾，但不是单次引号键输入', () => {
@@ -217,6 +245,12 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
       selection: { anchor: prefix.length + 1, head: prefix.length + 1 },
     })
     expect(plan(engine, inputCtx(prefix + '甲””', prefix.length + 2, 'input.type', '”'))).toBeNull()
+  })
+
+  it('输入位置本身在代码块内时不补对', () => {
+    const engine = buildFamilyEngine(family)
+    engine.setEnabled(ruleId, true)
+    expect(plan(engine, inputCtx('```\n“甲”\n”', 9, 'input.type', '”'))).toBeNull()
   })
 
   it('候选引号的语法查询被拒绝时，保留输入', () => {
@@ -291,7 +325,7 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
     })
   })
 
-  it('上一行超长但末尾不是闭引号：只查分隔换行和前一字符', () => {
+  it('上一行超长：反扫耗尽预算后仍无法确认时保留原输入', () => {
     const engine = buildFamilyEngine(family)
     engine.setEnabled(ruleId, true)
     const docText = 'x'.repeat(900_000) + '\n”'
@@ -306,7 +340,7 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
       isProseAt: () => true,
       reverseScanBudget: budget,
     })).toBeNull()
-    expect(budget.remaining).toBe(14)
+    expect(budget.remaining).toBe(0)
   })
 
   it('本行光标右侧的尾空白也必须在额度内确认', () => {
