@@ -6,6 +6,8 @@
 
 ## Unreleased - 开发中
 
+## 0.2.1 - 2026-12-03
+
 「中文引号键兼容」在更多位置识别新引文。输入法在已闭合的引文之后或一行中间送来右引号时，现在也会补成一对，不再要求另起一行。
 
 ### 改进
@@ -129,5 +131,6 @@ Easy Typing 0.1.2 修复自动格式化在行内代码、链接和公式周围�
 
 <!-- 变更链接 -->
 
+- [比较 v0.2.0 与 v0.2.1](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.0...v0.2.1)
 - [比较 v0.1.2 与 v0.2.0](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.1.2...v0.2.0)
 - [比较 v0.1.1 与 v0.1.2](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.1.1...v0.1.2)
