@@ -49,7 +49,6 @@ export const DEFAULT_BUILTIN_RULES: (SimpleRule & { id: string })[] = [
     replacement: { kind: 'function', ref: 'cjkQuoteKey' },
     options: 'rF',
     priority: 10,
-    enabled: false,
     description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
   },
   {
@@ -318,4 +317,85 @@ export function stripRetiredBuiltins(rules: readonly SimpleRule[]): StripRetired
     kept.push(rule)
   }
   return { rules: kept, removed }
+}
+
+// ===== 出厂默认启用迁移（0.2.2：builtin-cjk-quote-key 由默认关改为默认开） =====
+//
+// 0.2.0/0.2.1 写盘的内置规则条目带 enabled: false；与 #56 退役/收窄同口径，
+// 装载路径对「可证明为旧出厂默认关且未改写」的副本升级为现役默认开启定义
+// （移除 enabled: false 并同步最新描述）。用户在设置页停用内置规则走
+// deleteBuiltinRule（移出 builtin-rules.json + 记入 deletedBuiltinRuleIds），
+// 不会留下 enabled: false 副本，停用后重启与重载都不会被本迁移复活。
+
+/** 旧版本出厂默认关闭、现已改为默认启用的内置规则快照（升级判定对照） */
+export const DEFAULT_ENABLED_MIGRATION_RULES: readonly (SimpleRule & { id: string })[] = [
+  {
+    id: 'builtin-cjk-quote-key',
+    trigger: '[“”‘’]',
+    trigger_right: '[”’]?',
+    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+    options: 'rF',
+    priority: 10,
+    enabled: false,
+    description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+  },
+  {
+    id: 'builtin-cjk-quote-key',
+    trigger: '[“”‘’]',
+    trigger_right: '[”’]?',
+    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+    options: 'rF',
+    priority: 10,
+    enabled: false,
+    description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
+  },
+]
+
+export interface UpgradeDefaultEnabledResult {
+  /** 升级后的规则列表（顺序保持；未命中条目原引用） */
+  rules: SimpleRule[]
+  /** 是否发生升级（调用方据此决定是否重写磁盘） */
+  changed: boolean
+}
+
+/**
+ * 默认启用迁移（装载与外部重载同入口）：
+ * 仅当磁盘条目 enabled === false 且内容签名命中旧版出厂默认关快照时，
+ * 替换为现役默认开启定义（不带 enabled: false）；已开启、已改写或已
+ * 经由 deleteBuiltinRule 停用移出的条目均不受影响。
+ */
+export function upgradeDefaultEnabledBuiltins(
+  rules: readonly SimpleRule[],
+  defaults: readonly (SimpleRule & { id: string })[] = DEFAULT_BUILTIN_RULES,
+): UpgradeDefaultEnabledResult {
+  const baselinesById = new Map<string, Set<string>>()
+  for (const r of DEFAULT_ENABLED_MIGRATION_RULES) {
+    let set = baselinesById.get(r.id)
+    if (!set) {
+      set = new Set<string>()
+      baselinesById.set(r.id, set)
+    }
+    set.add(ruleContentSignature(r))
+  }
+  const defaultsById = new Map(defaults.map((r) => [r.id, r]))
+  const out: SimpleRule[] = []
+  let changed = false
+  for (const rule of rules) {
+    const id = rule.id
+    const baselines = id !== undefined ? baselinesById.get(id) : undefined
+    const current = id !== undefined ? defaultsById.get(id) : undefined
+    if (
+      rule.enabled === false &&
+      baselines !== undefined &&
+      current !== undefined &&
+      current.enabled !== false &&
+      baselines.has(ruleContentSignature(rule))
+    ) {
+      changed = true
+      out.push({ ...current })
+      continue
+    }
+    out.push(rule)
+  }
+  return { rules: out, changed }
 }

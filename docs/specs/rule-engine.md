@@ -94,7 +94,7 @@
 | localId（默认链序） | 族 | 规则（上游优先级） |
 | --- | --- | --- |
 | `01-punct-collapse` | 全角标点连击转半角 | `builtin-fw2hw-double`（3） |
-| `02-autopair` | 括号引号自动配对 | `builtin-autopair-jump`（5）、`builtin-cjk-quote-key`（10，默认关）；通用补全由平台承接（#56） |
+| `02-autopair` | 括号引号自动配对 | `builtin-autopair-jump`（5）、`builtin-cjk-quote-key`（10，默认开）；通用补全由平台承接（#56） |
 | `03-symbol-convert` | 符号组合转换 | `builtin-conv-backtick`、`builtin-conv-codeblock`、`builtin-conv-formula`、`builtin-conv-linestart`（均 10） |
 | `04-punct-expand` | CJK 后半角转全角 | `builtin-conv-hw2fw`（15，数据态默认关） |
 | `05-quote` | 引用标记转换 | `builtin-quote-convert`、`builtin-quote-space`（均 50） |
@@ -273,6 +273,7 @@ CDP 用法注意（平台 `embedLiveCloseout.mjs` 实证注释）：`imeSetCompo
 - **族种子同步**：`02-autopair` 移除 `builtin-autopair-input`（jump 续任，引用 autopairInput 的用户规则仍归本族）、`07-selectkey-rules` 移除 `builtin-sel-wrap-cjk-brackets`（三条 sel-wrap-* 续任）。
 - **改写副本执行归属**（R1 修复）：族种子删除退役 id 后 `resolveRuleFamilies` 按 `seed.ruleIds` 过滤——改写副本会「保留在存储却退出执行链」。`RETIRED_RULE_FAMILY_BY_ID`（`rule-family-ids.ts`，退役 id → 原属族）让改写副本继续装载执行；规则页灰态判定（`coveringBehaviorLocalIds`）同口径归原属族。新装磁盘无退役 id，映射不引入任何条目。
 - **出厂定义演化迁移**（R1 修复，quotes 收窄的旧安装一致性）：init 只补缺失 id，旧安装既有 quotes 条目不会自动收窄（旧装触发面比新装宽）。`SUPERSEDED_BUILTIN_RULES` + `upgradeSupersededBuiltins`（`default-rules.ts`）对与被取代定义内容一致（enabled 差异不算）的旧条目升级为现役定义并保留 enabled；改写过的保留。装载与外部重载同入口同口径。
+- **出厂默认启用迁移（0.2.2，`builtin-cjk-quote-key` 默认开）**：0.2.0/0.2.1 写盘的 `builtin-cjk-quote-key` 带 `enabled: false`；`DEFAULT_ENABLED_MIGRATION_RULES` + `upgradeDefaultEnabledBuiltins`（`default-rules.ts`）在装载与外部重载入口对 `enabled === false` 且内容签名命中 0.2.0/0.2.1 出厂快照的未改写副本升级为现役默认开启定义（同步最新描述）；已开启、已改写或经 UI 停用移出（`deletedBuiltinRuleIds`）的条目原样保持，写盘失败同沿用 fail-open 语义。
 - **迁移持久化失败 fail-open**（R1 修复）：退役回收/演化升级的磁盘重写失败时，缓存填**迁移后**有效集合（读取到的数据不丢、规则照常可用），磁盘保留旧形态，下次 init 幂等重试迁移——不吞成「成功 + 空内置快照」。
 
 ### 已知边界
@@ -282,7 +283,7 @@ CDP 用法注意（平台 `embedLiveCloseout.mjs` 实证注释）：`imeSetCompo
 
 ## 中文引号键兼容
 
-[上游 #64](https://github.com/Yaozhuwa/easy-typing-obsidian/issues/64) 在编辑器内把左右引号都作为配对触发符。Vsidian 版用默认关闭的 `builtin-cjk-quote-key` 提供较窄的兼容行为，仍经 `02-autopair` 的 Input 规则管线，不重新启用已退役的通用补全规则。
+[上游 #64](https://github.com/Yaozhuwa/easy-typing-obsidian/issues/64) 在编辑器内把左右引号都作为配对触发符。Vsidian 版用默认启用的 `builtin-cjk-quote-key` 提供较窄的兼容行为，仍经 `02-autopair` 的 Input 规则管线，不重新启用已退役的通用补全规则；不需要时可在内置规则中停用。
 
 - 规则只处理单个引号的键入或定稿。光标左侧有待闭合的同类引号、右侧紧贴对应的闭引号时，键入同类任一端都越过右侧闭引号；引文可跨行。现有空对跳过规则优先。
 - 输入位置本身在正文（非代码、公式、表格及属性区），且左侧没有待闭合的同类引号、右侧到行尾只有半角空格或制表符时，`”`/`’` 作为新起点补成一对，位置不限：文档开头、空白段落、同一行紧接完整引文之后与其他行内位置同样生效。左侧有待闭合的同类引号（手动给未闭合的引文补写右引号即属此类），或右侧到行尾还有其他内容时，保留字面值。没有开引号的孤立闭引号不算待闭合。本规则不接管粘贴与选区替换。

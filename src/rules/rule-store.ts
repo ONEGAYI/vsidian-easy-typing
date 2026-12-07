@@ -19,7 +19,7 @@
 //
 // IO 全注入（RuleStoreIo），零平台依赖；宿主接线见 rules-host.ts。
 import { RuleEngine, isFunctionReplacementRef, type SimpleRule } from './rule-engine'
-import { DEFAULT_BUILTIN_RULES, stripRetiredBuiltins, upgradeSupersededBuiltins } from './default-rules'
+import { DEFAULT_BUILTIN_RULES, stripRetiredBuiltins, upgradeDefaultEnabledBuiltins, upgradeSupersededBuiltins } from './default-rules'
 
 /** 内置规则文件（相对组件数据目录，正斜杠） */
 export const BUILTIN_RULES_FILE = 'builtin-rules.json'
@@ -342,18 +342,25 @@ export class RuleStore {
       //   收；内容已改写的副本保留（经族解析的退役映射继续装载执行）。
       //   退役副本经外部同步写回不复活；
       // - 出厂定义演化升级：与被取代定义内容一致的旧条目（如 quotes 触发
-      //   收窄前的四字符形态）升级为现役定义、保留 enabled；改写过的保留。
+      //   收窄前的四字符形态）升级为现役定义、保留 enabled；改写过的保留；
+      // - 默认启用迁移（0.2.2）：旧版默认关闭且未改写的副本升级为现役
+      //   默认启用定义（如 0.2.0/0.2.1 写盘的 builtin-cjk-quote-key）；
+      //   用户通过 UI 关闭走 deleteBuiltinRule，不受此迁移影响。
       const current = this.parseFile(builtinContent)
       const { rules: kept, removed: retiredRemoved } = stripRetiredBuiltins(current)
-      const { rules: upgraded, changed: supersededChanged } = upgradeSupersededBuiltins(
+      const { rules: superseded, changed: supersededChanged } = upgradeSupersededBuiltins(
         kept,
+        this.defaults,
+      )
+      const { rules: upgraded, changed: defaultEnabledChanged } = upgradeDefaultEnabledBuiltins(
+        superseded,
         this.defaults,
       )
       const existingIds = new Set(upgraded.map((r) => r.id).filter(Boolean))
       const newRules = this.defaults.filter(
         (r) => !existingIds.has(r.id) && !this.deletedBuiltinRuleIds.includes(r.id),
       )
-      if (retiredRemoved || supersededChanged || newRules.length > 0) {
+      if (retiredRemoved || supersededChanged || defaultEnabledChanged || newRules.length > 0) {
         const next = [...upgraded, ...newRules.map((r) => ({ ...r }))]
         const persisted = await this.saveBuiltinRules(next)
         // 迁移持久化失败不吞读取面（#56）：磁盘保留旧形态，缓存填迁移后

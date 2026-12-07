@@ -14,9 +14,11 @@ import { describe, expect, it } from 'vitest'
 import { RuleEngine, RuleType, RuleScope } from '../src/rules/rule-engine'
 import {
   DEFAULT_BUILTIN_RULES,
+  DEFAULT_ENABLED_MIGRATION_RULES,
   RETIRED_BUILTIN_RULES,
   RETIRED_BUILTIN_RULE_IDS,
   stripRetiredBuiltins,
+  upgradeDefaultEnabledBuiltins,
 } from '../src/rules/default-rules'
 import { RuleStore, type RuleStoreIo } from '../src/rules/rule-store'
 import {
@@ -445,5 +447,89 @@ describe('迁移持久化失败（#56：不吞成成功空快照）', () => {
     const onDisk = JSON.parse(good.files.get('builtin-rules.json')!) as Array<{ id: string; trigger?: string }>
     expect(onDisk.map((r) => r.id)).not.toContain('builtin-autopair-input')
     expect(onDisk.find((r) => r.id === 'builtin-sel-wrap-quotes')?.trigger).toBe('”’')
+  })
+})
+
+describe('中文引号键兼容默认启用迁移（0.2.2：旧安装自动开启）', () => {
+  const [legacyV020, legacyV021] = DEFAULT_ENABLED_MIGRATION_RULES
+
+  it.each([
+    ['0.2.0', legacyV020!],
+    ['0.2.1', legacyV021!],
+  ])('%s 出厂默认关闭的未改写副本：装载自动升级为启用并落盘', async (_ver, legacy) => {
+    const { files, io } = memoryIo({
+      'builtin-rules.json': JSON.stringify([
+        legacy,
+        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
+      ]),
+      'user-rules.json': '[]',
+      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
+    })
+    const store = new RuleStore(io)
+    await store.init()
+    const migrated = store.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')
+    expect(migrated?.enabled).not.toBe(false)
+    expect(migrated?.description).toBe('中文引号键兼容：右引号也能开新引号，已有闭引号时跳过')
+    const onDisk = JSON.parse(files.get('builtin-rules.json')!) as SimpleRule[]
+    expect(onDisk.find((r) => r.id === 'builtin-cjk-quote-key')?.enabled).toBeUndefined()
+  })
+
+  it('已手动启用的副本不重复改写；已改写内容的副本保留 enabled=false', () => {
+    const alreadyEnabled: SimpleRule = { ...legacyV020!, enabled: true }
+    const res1 = upgradeDefaultEnabledBuiltins([alreadyEnabled])
+    expect(res1.changed).toBe(false)
+    expect(res1.rules[0]).toBe(alreadyEnabled)
+
+    const customized: SimpleRule = { ...legacyV021!, description: '自定义说明', enabled: false }
+    const res2 = upgradeDefaultEnabledBuiltins([customized])
+    expect(res2.changed).toBe(false)
+    expect(res2.rules[0]).toBe(customized)
+  })
+
+  it('迁移后经 UI 停用（deleteBuiltinRule）再重新 init：保持停用不复活', async () => {
+    const { files, io } = memoryIo({
+      'builtin-rules.json': JSON.stringify([
+        legacyV021!,
+        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
+      ]),
+      'user-rules.json': '[]',
+      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
+    })
+    const store = new RuleStore(io)
+    await store.init()
+    expect(await store.deleteBuiltinRule('builtin-cjk-quote-key')).toBe(true)
+
+    const reloaded = new RuleStore(memoryIo(Object.fromEntries(files.entries())).io)
+    await reloaded.init()
+    expect(reloaded.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')).toBeUndefined()
+    expect(reloaded.getSnapshot().deletedBuiltinRuleIds).toContain('builtin-cjk-quote-key')
+  })
+
+  it('迁移写盘失败时 fail-open（缓存启用）且下次 init 幂等落盘', async () => {
+    const { files, io } = memoryIoBuiltinWriteFails({
+      'builtin-rules.json': JSON.stringify([
+        legacyV020!,
+        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
+      ]),
+      'user-rules.json': '[]',
+      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
+    })
+    const store = new RuleStore(io)
+    await expect(store.init()).resolves.toBeUndefined()
+    expect(store.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')?.enabled).not.toBe(false)
+    expect(
+      (JSON.parse(files.get('builtin-rules.json')!) as SimpleRule[]).find(
+        (r) => r.id === 'builtin-cjk-quote-key',
+      )?.enabled,
+    ).toBe(false)
+
+    const good = memoryIo(Object.fromEntries(files.entries()))
+    const store2 = new RuleStore(good.io)
+    await store2.init()
+    expect(
+      (JSON.parse(good.files.get('builtin-rules.json')!) as SimpleRule[]).find(
+        (r) => r.id === 'builtin-cjk-quote-key',
+      )?.enabled,
+    ).toBeUndefined()
   })
 })

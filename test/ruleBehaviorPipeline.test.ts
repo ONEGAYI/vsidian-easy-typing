@@ -119,7 +119,7 @@ describe('管线集成：配对跳过与用户域补全（builtin-autopair-jump 
   })
 })
 
-describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
+describe('中文引号键兼容（02-autopair 内置规则）', () => {
   const ruleId = 'builtin-cjk-quote-key'
   const family = INPUT_RULE_FAMILIES.find((entry) => entry.localId === '02-autopair')!
   const plan = (engine: RuleEngine, ctx: RuleInputPipelineContext) =>
@@ -137,16 +137,16 @@ describe('中文引号键兼容（02-autopair 内置可选规则）', () => {
     '甲乙 ',
     '- “甲”',
     '“甲”\n他说：',
-  ])('默认关闭；启用后，%j 后定稿的右引号开新对', (prefix) => {
+  ])('默认启用，%j 后定稿的右引号开新对；停用后不再触发', (prefix) => {
     const engine = buildFamilyEngine(family)
     const ctx = inputCtx(prefix + '”', prefix.length + 1, 'input.type.compose', '”')
-    expect(plan(engine, ctx)).toBeNull()
-
-    engine.setEnabled(ruleId, true)
     expect(plan(engine, ctx)).toEqual({
       changes: [{ offset: prefix.length, length: 1, text: '“”' }],
       selection: { anchor: prefix.length + 1, head: prefix.length + 1 },
     })
+
+    engine.setEnabled(ruleId, false)
+    expect(plan(engine, ctx)).toBeNull()
   })
 
   it('空白段起点的右单引号也可开启配对，不改行内空白', () => {

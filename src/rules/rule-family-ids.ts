@@ -27,7 +27,7 @@ export const RULE_INPUT_FAMILY_SEEDS: readonly RuleFamilySeedData[] = [
     ruleIds: ['builtin-fw2hw-double'],
     userRuleType: RuleType.Input,
   },
-  // 优先级 5：配对跳过；优先级 10：可选的中文引号键兼容。
+  // 优先级 5：配对跳过；优先级 10：中文引号键兼容。
   // 通用配对补全仍交给平台（#56）。
   {
     localId: '02-autopair',

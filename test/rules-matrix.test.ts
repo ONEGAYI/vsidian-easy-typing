@@ -47,9 +47,9 @@ describe('出厂规则数据完整性', () => {
     }
   })
 
-  it('仅「CJK 后半角标点转全角」和「中文引号键兼容」默认关', () => {
+  it('仅「CJK 后半角标点转全角」默认关', () => {
     const disabled = DEFAULT_BUILTIN_RULES.filter((r) => r.enabled === false)
-    expect(disabled.map((r) => r.id)).toEqual(['builtin-cjk-quote-key', 'builtin-conv-hw2fw'])
+    expect(disabled.map((r) => r.id)).toEqual(['builtin-conv-hw2fw'])
   })
 
   it('出厂规则优先级分层', () => {
