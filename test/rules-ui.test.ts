@@ -644,7 +644,7 @@ describe('内置规则逐条开关（组件层，deletedBuiltinRuleIds 载体）
     expect(q(root, '[data-vet-deleted-rules] summary').textContent).toContain('(0)')
   })
 
-  it('旧安装补入默认关闭的中文引号键规则，打开后重启仍启用', async () => {
+  it('旧安装补入默认启用的中文引号键规则，停用后重启保持关闭', async () => {
     const ruleId = 'builtin-cjk-quote-key'
     const selector = `[data-vet-builtin-list] [data-vet-rule-id="${ruleId}"]`
     const builtin = DEFAULT_BUILTIN_RULES.filter((r) => r.id !== ruleId)
@@ -653,18 +653,54 @@ describe('内置规则逐条开关（组件层，deletedBuiltinRuleIds 载体）
     const row = q(root, selector)
     expect(row.textContent).toContain('中文引号键兼容')
     const toggle = q<HTMLInputElement>(row, `${act('toggle-builtin')}`)
-    expect(toggle.checked).toBe(false)
+    expect(toggle.checked).toBe(true)
 
-    toggle.checked = true
+    toggle.checked = false
     toggle.dispatchEvent(new Event('change', { bubbles: true }))
     await flush()
 
-    const persisted = JSON.parse(mock.files.get('builtin-rules.json')!).find(
-      (r: { id: string }) => r.id === ruleId,
-    )
-    expect(persisted.enabled).not.toBe(false)
+    expect(JSON.parse(mock.files.get('rule-state.json')!).deletedBuiltinRuleIds).toContain(ruleId)
     const reopened = await mountView(assemble(Object.fromEntries(mock.files)).request)
-    expect(q<HTMLInputElement>(reopened.root, `${selector} ${act('toggle-builtin')}`).checked).toBe(true)
+    expect(reopened.root.querySelector(selector)).toBeNull()
+    const deletedToggle = q<HTMLInputElement>(
+      reopened.root,
+      `[data-vet-deleted-rules] [data-vet-rule-id="${ruleId}"] ${act('toggle-builtin')}`,
+    )
+    expect(deletedToggle.checked).toBe(false)
+  })
+
+  it('0.2.0/0.2.1 存量默认关闭的中文引号键规则升级后自动启用，停用后重启不再复活', async () => {
+    const ruleId = 'builtin-cjk-quote-key'
+    const selector = `[data-vet-builtin-list] [data-vet-rule-id="${ruleId}"]`
+    const legacy = {
+      id: ruleId,
+      trigger: '[“”‘’]',
+      trigger_right: '[”’]?',
+      replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+      options: 'rF',
+      priority: 10,
+      enabled: false,
+      description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+    }
+    const builtin = DEFAULT_BUILTIN_RULES.map((r) => (r.id === ruleId ? legacy : r))
+    const { mock, request } = assemble({ 'builtin-rules.json': JSON.stringify(builtin) })
+    const { root } = await mountView(request)
+    const row = q(root, selector)
+    const toggle = q<HTMLInputElement>(row, `${act('toggle-builtin')}`)
+    expect(toggle.checked).toBe(true)
+
+    toggle.checked = false
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+
+    const reopened = await mountView(assemble(Object.fromEntries(mock.files)).request)
+    expect(reopened.root.querySelector(selector)).toBeNull()
+    expect(
+      q<HTMLInputElement>(
+        reopened.root,
+        `[data-vet-deleted-rules] [data-vet-rule-id="${ruleId}"] ${act('toggle-builtin')}`,
+      ).checked,
+    ).toBe(false)
   })
 })
 
