@@ -6,11 +6,13 @@
 
 ## Unreleased - 开发中
 
+## 0.2.2 - 2026-12-07
+
 「中文引号键兼容」现已默认启用，安装或升级后开箱生效，不再需要到内置规则中手动开启。
 
 ### 改进
 
-**中文引号键兼容默认启用**
+**中文引号键兼容默认启用**（[#77](https://github.com/ONEGAYI/vsidian-easy-typing/pull/77)）
 
 - 将内置规则「中文引号键兼容」（`builtin-cjk-quote-key`）由默认关闭改为默认启用，新安装与从早期版本升级的用户均可直接生效。
 - 从 0.2.0 / 0.2.1 升级时，未改写的旧版默认关闭条目会在装载时自动切换为启用状态；已改写内容或已在设置页停用的规则保持原状。
@@ -141,6 +143,7 @@ Easy Typing 0.1.2 修复自动格式化在行内代码、链接和公式周围�
 
 <!-- 变更链接 -->
 
+- [比较 v0.2.1 与 v0.2.2](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.1...v0.2.2)
 - [比较 v0.2.0 与 v0.2.1](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.0...v0.2.1)
 - [比较 v0.1.2 与 v0.2.0](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.1.2...v0.2.0)
 - [比较 v0.1.1 与 v0.1.2](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.1.1...v0.1.2)
