@@ -644,63 +644,48 @@ describe('内置规则逐条开关（组件层，deletedBuiltinRuleIds 载体）
     expect(q(root, '[data-vet-deleted-rules] summary').textContent).toContain('(0)')
   })
 
-  it('旧安装补入默认启用的中文引号键规则，停用后重启保持关闭', async () => {
-    const ruleId = 'builtin-cjk-quote-key'
-    const selector = `[data-vet-builtin-list] [data-vet-rule-id="${ruleId}"]`
-    const builtin = DEFAULT_BUILTIN_RULES.filter((r) => r.id !== ruleId)
-    const { mock, request } = assemble({ 'builtin-rules.json': JSON.stringify(builtin) })
+  it('旧安装未改写的已退役引号/配对规则在装载时自动回收，不再出现在内置规则列表', async () => {
+    const legacy = [
+      {
+        id: 'builtin-cjk-quote-key',
+        trigger: '[“”‘’]',
+        trigger_right: '[”’]?',
+        replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+        options: 'rF',
+        priority: 10,
+        enabled: false,
+        description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+      },
+      {
+        id: 'builtin-autopair-jump',
+        trigger: "《》|“”|““|‘’|‘‘|（）",
+        trigger_right: "》|”|’|）",
+        replacement: { kind: 'function', ref: 'autopairJump' },
+        options: 'rF',
+        priority: 5,
+        description: '输入右侧配对符号时自动跳过，避免重复插入',
+      },
+      ...DEFAULT_BUILTIN_RULES,
+    ]
+    const { mock, request } = assemble({ 'builtin-rules.json': JSON.stringify(legacy) })
     const { root } = await mountView(request)
-    const row = q(root, selector)
-    expect(row.textContent).toContain('中文引号键兼容')
-    const toggle = q<HTMLInputElement>(row, `${act('toggle-builtin')}`)
-    expect(toggle.checked).toBe(true)
-
-    toggle.checked = false
-    toggle.dispatchEvent(new Event('change', { bubbles: true }))
-    await flush()
-
-    expect(JSON.parse(mock.files.get('rule-state.json')!).deletedBuiltinRuleIds).toContain(ruleId)
-    const reopened = await mountView(assemble(Object.fromEntries(mock.files)).request)
-    expect(reopened.root.querySelector(selector)).toBeNull()
-    const deletedToggle = q<HTMLInputElement>(
-      reopened.root,
-      `[data-vet-deleted-rules] [data-vet-rule-id="${ruleId}"] ${act('toggle-builtin')}`,
-    )
-    expect(deletedToggle.checked).toBe(false)
+    expect(root.querySelector('[data-vet-builtin-list] [data-vet-rule-id="builtin-cjk-quote-key"]')).toBeNull()
+    expect(root.querySelector('[data-vet-builtin-list] [data-vet-rule-id="builtin-autopair-jump"]')).toBeNull()
+    const persistedIds = (JSON.parse(mock.files.get('builtin-rules.json')!) as Array<{ id: string }>).map((r) => r.id)
+    expect(persistedIds).not.toContain('builtin-cjk-quote-key')
+    expect(persistedIds).not.toContain('builtin-autopair-jump')
   })
 
-  it('0.2.0/0.2.1 存量默认关闭的中文引号键规则升级后自动启用，停用后重启不再复活', async () => {
-    const ruleId = 'builtin-cjk-quote-key'
-    const selector = `[data-vet-builtin-list] [data-vet-rule-id="${ruleId}"]`
-    const legacy = {
-      id: ruleId,
-      trigger: '[“”‘’]',
-      trigger_right: '[”’]?',
-      replacement: { kind: 'function', ref: 'cjkQuoteKey' },
-      options: 'rF',
-      priority: 10,
-      enabled: false,
-      description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
-    }
-    const builtin = DEFAULT_BUILTIN_RULES.map((r) => (r.id === ruleId ? legacy : r))
-    const { mock, request } = assemble({ 'builtin-rules.json': JSON.stringify(builtin) })
+  it('旧安装停用清单残留已退役 id 时，已停用折叠区不显示幽灵计数与空白项', async () => {
+    const { mock, request } = assemble({
+      'builtin-rules.json': JSON.stringify(DEFAULT_BUILTIN_RULES),
+      'rule-state.json': JSON.stringify({
+        deletedBuiltinRuleIds: ['builtin-cjk-quote-key', 'builtin-sel-wrap-quotes'],
+      }),
+    })
     const { root } = await mountView(request)
-    const row = q(root, selector)
-    const toggle = q<HTMLInputElement>(row, `${act('toggle-builtin')}`)
-    expect(toggle.checked).toBe(true)
-
-    toggle.checked = false
-    toggle.dispatchEvent(new Event('change', { bubbles: true }))
-    await flush()
-
-    const reopened = await mountView(assemble(Object.fromEntries(mock.files)).request)
-    expect(reopened.root.querySelector(selector)).toBeNull()
-    expect(
-      q<HTMLInputElement>(
-        reopened.root,
-        `[data-vet-deleted-rules] [data-vet-rule-id="${ruleId}"] ${act('toggle-builtin')}`,
-      ).checked,
-    ).toBe(false)
+    expect(q(root, '[data-vet-deleted-rules] summary').textContent).toContain('(0)')
+    expect(JSON.parse(mock.files.get('rule-state.json')!).deletedBuiltinRuleIds).toEqual([])
   })
 })
 
@@ -714,7 +699,7 @@ describe('宿主禁用态灰显（两层口径呈现，ADR-0016）', () => {
     expect(row.getAttribute('data-vet-host-disabled')).toBe('behavior')
     expect(row.getAttribute('title')).toContain('已在插件行为管理中被禁用')
 
-    const other = q(root, '[data-vet-builtin-list] [data-vet-rule-id="builtin-autopair-jump"]')
+    const other = q(root, '[data-vet-builtin-list] [data-vet-rule-id="builtin-conv-backtick"]')
     expect(other.hasAttribute('data-vet-host-disabled')).toBe(false)
   })
 

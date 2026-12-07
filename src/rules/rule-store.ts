@@ -19,7 +19,7 @@
 //
 // IO 全注入（RuleStoreIo），零平台依赖；宿主接线见 rules-host.ts。
 import { RuleEngine, isFunctionReplacementRef, type SimpleRule } from './rule-engine'
-import { DEFAULT_BUILTIN_RULES, stripRetiredBuiltins, upgradeDefaultEnabledBuiltins, upgradeSupersededBuiltins } from './default-rules'
+import { DEFAULT_BUILTIN_RULES, RETIRED_BUILTIN_RULE_IDS, stripRetiredBuiltins } from './default-rules'
 
 /** 内置规则文件（相对组件数据目录，正斜杠） */
 export const BUILTIN_RULES_FILE = 'builtin-rules.json'
@@ -312,13 +312,18 @@ export class RuleStore {
       await this.saveState() // 空目录伴随落盘（停用重装后数据可观测）
     } else {
       // 逐字段 fail-safe：字段缺失/损坏回种子（#49 装载口径），不丢其余字段
+      let stateCleaned = false
       try {
         const parsed = JSON.parse(stateContent) as Record<string, unknown>
-        this.deletedBuiltinRuleIds =
+        const rawDeleted =
           Array.isArray(parsed.deletedBuiltinRuleIds) &&
           parsed.deletedBuiltinRuleIds.every((i) => typeof i === 'string')
             ? [...parsed.deletedBuiltinRuleIds]
             : []
+        // 清理已退役内置 id，避免旧安装停用区残留无法恢复的幽灵计数
+        const retiredSet = new Set(RETIRED_BUILTIN_RULE_IDS)
+        this.deletedBuiltinRuleIds = rawDeleted.filter((id) => !retiredSet.has(id))
+        stateCleaned = this.deletedBuiltinRuleIds.length !== rawDeleted.length
         this.languagePairs = Array.isArray(parsed.languagePairs)
           ? (sanitizeLanguagePairs(parsed.languagePairs) ?? [...RICH_STRUCTURE_SEEDS.languagePairs])
           : [...RICH_STRUCTURE_SEEDS.languagePairs]
@@ -330,6 +335,9 @@ export class RuleStore {
         this.languagePairs = [...RICH_STRUCTURE_SEEDS.languagePairs]
         this.customScriptCategories = []
       }
+      if (stateCleaned) {
+        await this.saveState()
+      }
     }
 
     const builtinContent = await this.io.readText(BUILTIN_RULES_FILE)
@@ -337,37 +345,24 @@ export class RuleStore {
       await requireAbsent(BUILTIN_RULES_FILE)
       await this.saveBuiltinRules(this.defaults.map((r) => ({ ...r })))
     } else {
-      // #56 装载路径迁移（init 即外部重载同入口）：
-      // - 退役回收：旧副本与出厂定义内容一致（enabled 差异不算改写）即回
-      //   收；内容已改写的副本保留（经族解析的退役映射继续装载执行）。
-      //   退役副本经外部同步写回不复活；
-      // - 出厂定义演化升级：与被取代定义内容一致的旧条目（如 quotes 触发
-      //   收窄前的四字符形态）升级为现役定义、保留 enabled；改写过的保留；
-      // - 默认启用迁移（0.2.2）：旧版默认关闭且未改写的副本升级为现役
-      //   默认启用定义（如 0.2.0/0.2.1 写盘的 builtin-cjk-quote-key）；
-      //   用户通过 UI 关闭走 deleteBuiltinRule，不受此迁移影响。
+      // #56 装载路径退役回收（init 即外部重载同入口）：
+      // 旧副本与出厂退役快照内容一致（enabled 差异不算改写）即回收；
+      // 内容已改写的副本保留（经族解析的退役映射继续装载执行）。
+      // 退役副本经外部同步写回不复活。
       const current = this.parseFile(builtinContent)
       const { rules: kept, removed: retiredRemoved } = stripRetiredBuiltins(current)
-      const { rules: superseded, changed: supersededChanged } = upgradeSupersededBuiltins(
-        kept,
-        this.defaults,
-      )
-      const { rules: upgraded, changed: defaultEnabledChanged } = upgradeDefaultEnabledBuiltins(
-        superseded,
-        this.defaults,
-      )
-      const existingIds = new Set(upgraded.map((r) => r.id).filter(Boolean))
+      const existingIds = new Set(kept.map((r) => r.id).filter(Boolean))
       const newRules = this.defaults.filter(
         (r) => !existingIds.has(r.id) && !this.deletedBuiltinRuleIds.includes(r.id),
       )
-      if (retiredRemoved || supersededChanged || defaultEnabledChanged || newRules.length > 0) {
-        const next = [...upgraded, ...newRules.map((r) => ({ ...r }))]
+      if (retiredRemoved || newRules.length > 0) {
+        const next = [...kept, ...newRules.map((r) => ({ ...r }))]
         const persisted = await this.saveBuiltinRules(next)
         // 迁移持久化失败不吞读取面（#56）：磁盘保留旧形态，缓存填迁移后
         // 有效集合——规则照常可用，下次 init 幂等重试迁移落盘
         if (!persisted) this.cachedBuiltinRules = next
       } else {
-        this.cachedBuiltinRules = upgraded
+        this.cachedBuiltinRules = kept
       }
     }
 

@@ -61,11 +61,11 @@ function familyIndexOfRule(ruleId: string): number {
 }
 
 describe('功能族契约：分族覆盖与无重叠', () => {
-  it('族表恰好覆盖全部 10 条 Input 类内置规则，无遗漏无重复', () => {
+  it('族表恰好覆盖全部 8 条 Input 类内置规则，无遗漏无重复', () => {
     const familyRuleIds = INPUT_RULE_FAMILIES.flatMap((f) => f.ruleIds)
     expect(new Set(familyRuleIds).size).toBe(familyRuleIds.length)
     expect([...familyRuleIds].sort()).toEqual(inputRulesSortedById().sort())
-    expect(familyRuleIds.length).toBe(10)
+    expect(familyRuleIds.length).toBe(8)
   })
 
   it('族表不含 Delete / SelectKey 类规则（归 #9 管线）', () => {
@@ -74,7 +74,7 @@ describe('功能族契约：分族覆盖与无重叠', () => {
       .map((r) => r.id)
     const familyRuleIds = new Set(INPUT_RULE_FAMILIES.flatMap((f) => f.ruleIds))
     for (const id of nonInput) expect(familyRuleIds.has(id), id).toBe(false)
-    expect(nonInput.length).toBe(9)
+    expect(nonInput.length).toBe(7)
   })
 })
 
@@ -84,12 +84,13 @@ describe('默认链序：localId 字典序复刻上游优先级序', () => {
     expect([...ids].sort()).toEqual(ids)
   })
 
-  it('上游优先级序在族表上单调不回退，且五族全部出现', () => {
+  it('上游优先级序在族表上单调不回退，且全部非空 Input 族均出现', () => {
     const familySequence = inputRulesSortedById().map((id) => familyIndexOfRule(id))
     for (let i = 1; i < familySequence.length; i++) {
       expect(familySequence[i]).toBeGreaterThanOrEqual(familySequence[i - 1]!)
     }
-    expect(new Set(familySequence).size).toBe(INPUT_RULE_FAMILIES.length)
+    const nonEmptyInputFamilies = INPUT_RULE_FAMILIES.filter((f) => f.ruleIds.length > 0).length
+    expect(new Set(familySequence).size).toBe(nonEmptyInputFamilies)
   })
 
   it('族序与上游优先级分层一一对应（3 / 5+10 / 10 / 15 / 50）', () => {
@@ -377,7 +378,7 @@ describe('#9 功能族契约：分族覆盖与链序', () => {
     const familyRuleIds = DELETE_SELECTKEY_RULE_FAMILIES.flatMap((f) => f.ruleIds)
     expect(new Set(familyRuleIds).size).toBe(familyRuleIds.length)
     expect([...familyRuleIds].sort()).toEqual([...expected].sort())
-    expect(familyRuleIds.length).toBe(9)
+    expect(familyRuleIds.length).toBe(7)
     expect(DELETE_SELECTKEY_RULE_FAMILIES.map((f) => f.localId)).toEqual(['06-delete-rules', '07-selectkey-rules'])
     // 与 #25 五族零重叠：所有出厂规则恰好分进七个族
     const all = [...INPUT_RULE_FAMILIES, ...DELETE_SELECTKEY_RULE_FAMILIES].flatMap((f) => f.ruleIds)
@@ -443,15 +444,15 @@ describe('#9 注册形状与 onInput 全链', () => {
     ).toBe(true)
   })
 
-  it('Delete 族 onInput：【|】 退格产出联动删除计划；input 事件返回 null', () => {
+  it('Delete 族 onInput：$|$ 退格产出联动删除计划；input 事件返回 null', () => {
     const { registrations } = registerTriggerAll('zh-CN')
     const del = registrations.find((r) => r.id === '06-delete-rules')!
     const plan = del.onInput({
       userEvent: 'delete.backward',
       inputText: '',
-      replaced: { from: 0, to: 1, text: '【' },
+      replaced: { from: 0, to: 1, text: '$' },
       docUri: 'file:///a.md',
-      snapshot: { text: '】', selections: [{ anchor: 0, head: 0 }], version: 1, revision: 1 },
+      snapshot: { text: '$', selections: [{ anchor: 0, head: 0 }], version: 1, revision: 1 },
     })
     expect(plan).toEqual({
       changes: [{ offset: 0, length: 1, text: '' }],
@@ -581,14 +582,14 @@ describe('#9 端到端链仲裁（按平台 addonBehaviors runtime 语义模拟�
     expect(called).toContain('02-autopair:null')
   })
 
-  it('【|】 退格：Delete 族命中联动删除，其余族不响应', () => {
+  it('$|$ 退格：Delete 族命中联动删除，其余族不响应', () => {
     const chain = registerChain()
     const { plan, firedId } = driveChain(chain, {
       userEvent: 'delete.backward',
       inputText: '',
-      replaced: { from: 0, to: 1, text: '【' },
+      replaced: { from: 0, to: 1, text: '$' },
       docUri: 'file:///a.md',
-      snapshot: { text: '】', selections: [{ anchor: 0, head: 0 }], version: 1, revision: 1 },
+      snapshot: { text: '$', selections: [{ anchor: 0, head: 0 }], version: 1, revision: 1 },
     })
     expect(firedId).toBe('06-delete-rules')
     expect(plan?.changes).toEqual([{ offset: 0, length: 1, text: '' }])
@@ -767,34 +768,34 @@ describe('#27 用户规则尊重保护区：族级端到端', () => {
     return registrations
   }
 
-  /** 事务前 {{【】}}、光标 3 退格删 【（autopair-delete 本应命中联动删除） */
+  /** 事务前 {{$$}}、光标 3 退格删 $（del-inline-formula 本应命中联动删除） */
   const deleteInZone = {
     userEvent: 'delete.backward',
     inputText: '',
-    replaced: { from: 2, to: 3, text: '【' },
+    replaced: { from: 2, to: 3, text: '$' },
     docUri: 'file:///a.md',
-    snapshot: { text: '{{】}}', selections: [{ anchor: 2, head: 2 }], version: 1, revision: 1 },
+    snapshot: { text: '{{$}}', selections: [{ anchor: 2, head: 2 }], version: 1, revision: 1 },
   }
 
   it('双开：Delete 族联动删除在保护区内不触发（规则本有命中的场景）', async () => {
     const registrations = registerDeleteWith({
-      userDefinedRegExp: '【.*?】|++',
+      userDefinedRegExp: '\\$.*?\\$|++',
       userRulesRespectUserDefinedRegexBlocks: true,
     })
     await Promise.resolve()
     const del = registrations.find((r) => r.id === '06-delete-rules')!
-    // 事务前 {{【】}}、虚拟光标列 3 ∈ 保护区 [2,5) → 拦截
+    // 事务前 {{$$}}、虚拟光标列 3 ∈ 保护区 [2,4) → 拦截
     expect(del.onInput(deleteInZone)).toBeNull()
   })
 
   it('respect 关：同场景联动删除照常（对照组，证明上例是保护区拦截）', async () => {
     const registrations = registerDeleteWith({
-      userDefinedRegExp: '【.*?】|++',
+      userDefinedRegExp: '\\$.*?\\$|++',
     })
     await Promise.resolve()
     const del = registrations.find((r) => r.id === '06-delete-rules')!
     const plan = del.onInput(deleteInZone)
-    // 联动删除【】：引擎命中事务前 [2,4)，换算快照 to=4-1=3 → 删快照 '】'
+    // 联动删除 $$：引擎命中事务前 [2,4)，换算快照 to=4-1=3 → 删快照 '$'
     expect(plan?.changes).toEqual([{ offset: 2, length: 1, text: '' }])
   })
 })

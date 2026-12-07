@@ -139,9 +139,9 @@ export const enMessages: Messages = {
       examples: ['。。 → .', '！！ → !'],
     },
     autopair: {
-      name: 'Fullwidth bracket and quote auto-pairing',
-      desc: 'Auto-complete the pair when typing fullwidth brackets/quotes; skip over the closing symbol when the pair already exists',
-      examples: ['（ → （）', 'type 》 inside 《》 → skip over'],
+      name: 'Custom auto-pairing slot',
+      desc: 'Default bracket and quote pairing is now handled natively by Vsidian; this slot runs user custom input rules and modified legacy pairing rules',
+      examples: ['Run user custom pairing rules', 'Keep modified legacy pairing rules active'],
     },
     symbolConvert: {
       name: 'Symbol composition conversion',
@@ -160,12 +160,12 @@ export const enMessages: Messages = {
     },
     deletePair: {
       name: 'Paired-structure linked deletion',
-      desc: 'Deleting one end of an empty pair removes the whole pair ($|$, ==|==, 【|】, ![[...]], empty code blocks, etc.)',
-      examples: ['backspace in $|$ → remove the pair', 'backspace in 【|】 → remove the pair'],
+      desc: 'Deleting one end of an empty pair removes the whole pair ($|$, ==|==, ![[...]], empty code blocks, etc.)',
+      examples: ['backspace in $|$ → remove the pair', 'backspace in ==|== → remove the pair'],
     },
     selectKeyWrap: {
       name: 'Selection wrap by trigger key',
-      desc: 'Typing a trigger key over a selection wraps it: · → inline code, 【 → [], ¥/￥ → $$, fullwidth quotes and 《（ → paired symbols',
+      desc: 'Typing a trigger key over a selection wraps it: · → inline code, 【 → [], ¥/￥ → $$',
       examples: ['select text, type · → `text`', 'select text, type 【 → [text]'],
     },
     // Issue #26 auto-format family (upstream Formater: pair spacing / prefix dict / capitalization / soft space)
@@ -379,9 +379,6 @@ export const enMessages: Messages = {
   // preview) prefers this over the data-state description (default-rules.ts
   // keeps the upstream Chinese data as-is; storage is never rewritten by language)
   builtinRuleDescriptions: {
-    'builtin-autopair-jump': 'Skip over closing paired symbol to avoid duplicates',
-    'builtin-cjk-quote-key': 'Chinese quote key: open a pair even with a closing quote, or skip over an existing closing quote',
-    'builtin-autopair-delete': 'Delete both sides of full-width bracket/quote pairs',
     'builtin-conv-backtick': 'Double middle dot ·· converts to inline code',
     'builtin-conv-codeblock': 'Type · inside inline code to upgrade to code block',
     'builtin-conv-formula': '￥/$ combinations convert to inline or block formula',
@@ -395,7 +392,6 @@ export const enMessages: Messages = {
     'builtin-del-wikilink': 'Quickly delete wikilink and embed (![[]])',
     'builtin-sel-wrap-backtick': 'Wrap selection with backticks using ·',
     'builtin-sel-wrap-symbols': 'Wrap selection with []/$ using 【/¥/￥',
-    'builtin-sel-wrap-quotes': 'Wrap selection with paired full-width quotes',
     'builtin-quote-convert': 'Convert > or 》 to Markdown blockquote marker',
     'builtin-quote-space': 'Auto-insert space after blockquote marker >',
   },

@@ -8,8 +8,7 @@
 // 分支。
 import { describe, expect, it } from 'vitest'
 import { RuleEngine, RuleScope, RuleType, type SimpleRule } from '../src/rules/rule-engine'
-import { DEFAULT_BUILTIN_RULES } from '../src/rules/default-rules'
-import { buildFamilyEngine, INPUT_RULE_FAMILIES } from '../src/ruleBehaviorIntercept'
+import { DEFAULT_BUILTIN_RULES, RETIRED_BUILTIN_RULES } from '../src/rules/default-rules'
 import {
   applyResultToPlan,
   pipelineConsumesDeleteEvent,
@@ -24,16 +23,27 @@ import { isPositionProtected, parseUserDefinedRegExp } from '../src/userDefinedR
 import type { SyntaxQuery } from '../src/syntaxTreeQuery'
 import { makeRejectingQuery, makeSyntaxFake } from './syntaxFake'
 
-/** 按内置规则 id 集构造引擎（族拆分在 intercept 层，本文件按需拼装） */
+/** 按内置或退役规则 id 集构造引擎（退役项取最后一份快照，用于用户域函数表回归） */
 function engineOf(ruleIds: readonly string[]): RuleEngine {
-  const rules = DEFAULT_BUILTIN_RULES.filter((r) => ruleIds.includes(r.id))
+  const rules: SimpleRule[] = []
+  for (const id of ruleIds) {
+    const active = DEFAULT_BUILTIN_RULES.find((r) => r.id === id)
+    if (active) {
+      rules.push(active)
+      continue
+    }
+    const retired = [...RETIRED_BUILTIN_RULES].reverse().find((r) => r.id === id)
+    if (retired) {
+      rules.push(retired)
+    }
+  }
   expect(rules.length, `规则 id 应全部命中：${ruleIds.join(',')}`).toBe(ruleIds.length)
   const engine = new RuleEngine()
   engine.addSimpleRules(rules)
   return engine
 }
 
-/** 全部 6 条 Delete 类内置规则 */
+/** Delete 类规则（含退役的 autopair-delete 用于用户域管线回归） */
 const DELETE_RULE_IDS = [
   'builtin-autopair-delete',
   'builtin-del-inline-formula',
@@ -43,7 +53,7 @@ const DELETE_RULE_IDS = [
   'builtin-del-wikilink',
 ]
 
-/** 全部 3 条 SelectKey 类内置规则（cjk-brackets 已随 #56 清退，平台兜底） */
+/** SelectKey 类规则（含退役的 sel-wrap-quotes 用于用户域管线回归） */
 const SELECTKEY_RULE_IDS = [
   'builtin-sel-wrap-backtick',
   'builtin-sel-wrap-symbols',
@@ -119,9 +129,9 @@ describe('管线集成：配对跳过与用户域补全（builtin-autopair-jump 
   })
 })
 
-describe('中文引号键兼容（02-autopair 内置规则）', () => {
+describe('中文引号键兼容（用户规则引用 cjkQuoteKey 函数表回归）', () => {
   const ruleId = 'builtin-cjk-quote-key'
-  const family = INPUT_RULE_FAMILIES.find((entry) => entry.localId === '02-autopair')!
+  const buildCjkQuoteEngine = () => engineOf(['builtin-autopair-jump', 'builtin-cjk-quote-key'])
   const plan = (engine: RuleEngine, ctx: RuleInputPipelineContext) =>
     planInputRuleModification(engine, ctx, { scopeQuery: makeSyntaxFake(ctx.snapshot.text).query })
 
@@ -138,7 +148,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     '- “甲”',
     '“甲”\n他说：',
   ])('默认启用，%j 后定稿的右引号开新对；停用后不再触发', (prefix) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     const ctx = inputCtx(prefix + '”', prefix.length + 1, 'input.type.compose', '”')
     expect(plan(engine, ctx)).toEqual({
       changes: [{ offset: prefix.length, length: 1, text: '“”' }],
@@ -150,7 +160,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('空白段起点的右单引号也可开启配对，不改行内空白', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const ctx = inputCtx('上一段\n\n  ’  ', 8, 'input.type', '’')
     expect(plan(engine, ctx)).toEqual({
@@ -165,7 +175,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     ['“外层‘内层’\n', '’', '‘’'],
     ['‘尚未闭合\n\n‘甲’\n', '”', '“”'],
   ])('完整引文后开新对：%j 不被更早的异类开引号阻挡', (prefix, key, pair) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx(prefix + key, prefix.length + 1, 'input.type.compose', key))).toEqual({
       changes: [{ offset: prefix.length, length: 1, text: pair }],
@@ -180,7 +190,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     ['‘甲’', '’', 2, { offset: 2, length: 2, text: '’' }],
     ['“甲\n乙”', '”', 4, { offset: 4, length: 2, text: '”' }],
   ])('右侧已有闭引号：%s 收到 %s 时只保留原配对并跳出', (text, key, pos, change) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const ctx = inputCtx(text.slice(0, pos) + key + text.slice(pos), pos + 1, 'input.type.compose', key)
     expect(plan(engine, ctx)).toEqual({
@@ -203,7 +213,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     ['“甲”’', 3, 'input.type'],
     ['”', 1, 'input.paste'],
   ])('保留字面输入或粘贴：%s', (text, pos, event) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx(text, pos, event, text[pos - 1]!))).toBeNull()
   })
@@ -213,7 +223,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     ['末尾’\n', '”', '“”'],
     ['末尾’\n', '’', '‘’'],
   ])('上一行末尾的孤立闭引号不拦住新行开新对：%j 后输入 %s', (prefix, key, pair) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx(prefix + key, prefix.length + 1, 'input.type.compose', key))).toEqual({
       changes: [{ offset: prefix.length, length: 1, text: pair }],
@@ -222,7 +232,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('同一行紧接完整引文之后，直接键入的右引号同样开新对', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx('“甲””', 4, 'input.type', '”'))).toEqual({
       changes: [{ offset: 3, length: 1, text: '“”' }],
@@ -231,14 +241,14 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('多字定稿以引号结尾，但不是单次引号键输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const ctx = inputCtx('“甲乙“”', 4, 'input.type.compose', '乙“')
     expect(plan(engine, ctx)).toBeNull()
   })
 
   it.each(['```\n“\n```\n\n', '前文 `“`\n\n'])('代码中的引号不参与正文配对：%j', (prefix) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx(prefix + '”', prefix.length + 1, 'input.type', '”'))).toEqual({
       changes: [{ offset: prefix.length, length: 1, text: '“”' }],
@@ -248,13 +258,13 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('输入位置本身在代码块内时不补对', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(plan(engine, inputCtx('```\n“甲”\n”', 9, 'input.type', '”'))).toBeNull()
   })
 
   it('候选引号的语法查询被拒绝时，保留输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     expect(planInputRuleModification(engine, inputCtx('“甲””', 3, 'input.type', '”'), {
       scopeQuery: makeRejectingQuery(),
@@ -265,7 +275,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
     ['input.type', '””'],
     ['input.type.compose', '”'],
   ])('多光标的单次引号键 %s 在每个光标处生效', (event, inputText) => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const ctx = inputCtx('”\n\n”', 1, event, inputText, [{ anchor: 1, head: 1 }, { anchor: 4, head: 4 }])
     expect(plan(engine, ctx)).toEqual({
@@ -283,7 +293,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('引号与公式密集的长行：限制重复宿主语法查询，保留原输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const text = '“甲”$x$ '.repeat(2000) + '“结束”\n”'
     const { query, counts } = makeSyntaxFake(text)
@@ -299,7 +309,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   }
 
   it('无引号的长前文也消耗反扫预算，不能确认时保留原输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const text = '普通正文\n'.repeat(180_000) + '\n”'
     const ctx = inputCtx(text, text.length, 'input.type.compose', '”')
@@ -307,7 +317,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('多光标共享反扫预算：第一个命中，第二个超限时只保留原输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const prefix = '正文\n'.repeat(32_000) + '\n'
     const text = prefix + '”\n\n”'
@@ -326,7 +336,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('上一行超长：反扫耗尽预算后仍无法确认时保留原输入', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const docText = 'x'.repeat(900_000) + '\n”'
     const budget = { remaining: 16 }
@@ -344,7 +354,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('本行光标右侧的尾空白也必须在额度内确认', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const budget = { remaining: 16 }
     expect(engine.process({
@@ -361,7 +371,7 @@ describe('中文引号键兼容（02-autopair 内置规则）', () => {
   })
 
   it('上一行的超长尾空白也消耗共享额度，后续光标不再越过闭引号', () => {
-    const engine = buildFamilyEngine(family)
+    const engine = buildCjkQuoteEngine()
     engine.setEnabled(ruleId, true)
     const prefix = 'x'.repeat(900_000) + ' '.repeat(900_000) + '\n'
     const text = prefix + '”\n\n“甲””'

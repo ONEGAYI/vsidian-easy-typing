@@ -20,7 +20,7 @@ The bulk of the first-release functionality is implemented (20+ of 28 tickets me
 
 | Feature | Description |
 | --- | --- |
-| Built-in rules | Double fullwidth punctuation to halfwidth (`。。` → `.`), fullwidth bracket/quote auto-pairing and skip-over, `··` to inline code, `￥￥` to formula, line-start `》` to quote marker, linked deletion of paired structures (`$|$`, `==|==`, empty code blocks, wikilinks), selection wrapping by trigger key (`·` → inline code, `【` → `[]`, etc.) |
+| Built-in rules | Double fullwidth punctuation to halfwidth (`。。` → `.`), `··` to inline code, `￥￥` to formula, line-start `》` to quote marker, linked deletion of paired structures (`$|$`, `==|==`, empty code blocks, wikilinks), selection wrapping by trigger key (`·` → inline code, `【` → `[]`, etc.); bracket/quote auto-pairing and Chinese quote-key compatibility now live natively in Vsidian |
 | Custom rules | Three types (input / delete / selection-replace), regex matching (`i`/`m`/`u` flags), capture-group references (`[[n]]` / `[[Rn]]`), tabstop placeholders (`$0`, `$1`, `${1:text}` with Tab navigation), scope restriction (text/formula/code + fence language), priority, and Tab trigger mode |
 | Function replacements | Built-in rules can reference pre-registered functions; custom functions require a component fork. No dynamic code execution (CSP-safe). |
 | Rule management page | Visual edit form with live single-rule testing, drag-to-reorder, JSON import/export (file compatible with upstream `easy-typing-user-rules.json`), built-in rule disable/restore/reset |
