@@ -616,17 +616,18 @@ export function mountRulesSettingsView(
     }
     builtinSection.append(list)
 
-    const deletedIds = client.state.deletedBuiltinRuleIds
+    const deletedItems = client.state.deletedBuiltinRuleIds
+      .map((id) => buildDeletedRuleItem(id))
+      .filter((item): item is HTMLElement => item !== null)
     const details = el('details', `${CLS}-deleted-rules`)
     details.setAttribute('data-vet-deleted-rules', '')
-    const summary = el('summary', `${CLS}-deleted-summary`, `${t.deletedRules.title} (${deletedIds.length})`)
+    const summary = el('summary', `${CLS}-deleted-summary`, `${t.deletedRules.title} (${deletedItems.length})`)
     details.append(summary)
-    if (deletedIds.length === 0) {
+    if (deletedItems.length === 0) {
       details.append(el('div', `${CLS}-empty`, t.deletedRules.empty))
     } else {
-      for (const id of deletedIds) {
-        const item = buildDeletedRuleItem(id)
-        if (item) details.append(item)
+      for (const item of deletedItems) {
+        details.append(item)
       }
     }
     builtinSection.append(details)

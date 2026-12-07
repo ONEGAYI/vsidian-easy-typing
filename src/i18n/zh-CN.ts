@@ -141,9 +141,9 @@ const zhMessages = {
       examples: ['。。 → .', '！！ → !'],
     },
     autopair: {
-      name: '全角括号引号自动配对',
-      desc: '输入全角括号/引号自动补全配对；已有配对时输入右侧符号自动跳过',
-      examples: ['（ → （）', '《》 内输入 》 → 跳过'],
+      name: '配对自定义扩展槽',
+      desc: '默认括号与引号配对已交由 Vsidian 本体处理；本族保留用于承载用户自定义输入规则与改写过的历史配对规则',
+      examples: ['承载用户自定义配对规则', '保留改写过的历史规则执行'],
     },
     symbolConvert: {
       name: '符号组合转换',
@@ -162,12 +162,12 @@ const zhMessages = {
     },
     deletePair: {
       name: '成对结构联动删除',
-      desc: '删除空公式/高亮/空代码块/双链等成对结构的一端时联动删除整对（$|$、==|==、【|】、![[...]] 等）',
-      examples: ['$|$ 退格 → 删除整对', '【|】 退格 → 删除整对'],
+      desc: '删除空公式/高亮/空代码块/双链等成对结构的一端时联动删除整对（$|$、==|==、![[...]] 等）',
+      examples: ['$|$ 退格 → 删除整对', '==|== 退格 → 删除整对'],
     },
     selectKeyWrap: {
       name: '选中文本按键包裹',
-      desc: '选中文本后输入触发键包裹为对应符号：· → 行内代码、【 → []、¥/￥ → $$、全角引号与《（ → 配对符号',
+      desc: '选中文本后输入触发键包裹为对应符号：· → 行内代码、【 → []、¥/￥ → $$',
       examples: ['选中后按 · → `行内代码`', '选中后按 【 → [选中]'],
     },
     // 工单 #26 自动格式化族（上游 Formater：语言对间距/前缀词典/大写/软空格）
@@ -374,9 +374,6 @@ const zhMessages = {
   // 按规则 id 映射——展示层（规则管理页列表预览）以此优先于数据态
   // description（default-rules.ts 保持上游中文数据原样，不随语言改写存储）
   builtinRuleDescriptions: {
-    'builtin-autopair-jump': '输入右侧配对符号时自动跳过，避免重复插入',
-    'builtin-cjk-quote-key': '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
-    'builtin-autopair-delete': '删除全角括号/引号时同时删除配对',
     'builtin-conv-backtick': '连续中文间隔号 ·· 转行内代码',
     'builtin-conv-codeblock': '行内代码中继续输入 · 升级为代码块',
     'builtin-conv-formula': '￥/$ 符号组合转行内或块级公式',
@@ -390,7 +387,6 @@ const zhMessages = {
     'builtin-del-wikilink': '快速删除双链及嵌入（![[]]）',
     'builtin-sel-wrap-backtick': '选中文字后输入 · 包裹为行内代码',
     'builtin-sel-wrap-symbols': '选中文字后输入 【/¥/￥ 包裹为 []/$$',
-    'builtin-sel-wrap-quotes': '选中文字后输入全角引号，配对引号包裹',
     'builtin-quote-convert': '输入 > 或 》 转为 Markdown 引用标记',
     'builtin-quote-space': '引用标记 > 后自动补空格',
   },

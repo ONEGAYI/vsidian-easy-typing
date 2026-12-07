@@ -3,8 +3,8 @@
 //
 // 计数口径：上游实测 20 条（default_rules.ts 的 id 与六语言包
 // builtinRuleDescriptions 键集一致），票面「22 条」为计数偏差，按全量
-// 口径移植（见 docs/specs/rule-engine.md 已知边界）。#56 起清退 2 条
-// 平台已覆盖的内置规则（见文件尾 RETIRED_BUILTIN_RULES），现役 18 条。
+// 口径移植（见 docs/specs/rule-engine.md 已知边界）。#56 及中文引号/空对
+// 迁移至平台本体后累计清退 6 条（见文件尾 RETIRED_BUILTIN_RULES），现役 15 条。
 //
 // 【#17 函数引用形态】上游 10 条函数体规则（F 旗标 + 函数体字符串）在此
 // 迁移为函数引用：replacement 为 `{kind:'function', ref:'<id>'}`，函数本体
@@ -32,35 +32,6 @@ import type { SimpleRule } from './rule-engine'
 //   100+: 用户自定义规则
 
 export const DEFAULT_BUILTIN_RULES: (SimpleRule & { id: string })[] = [
-  // ===== 自动配对 (priority 10) =====
-  {
-    id: 'builtin-autopair-jump',
-    trigger: "《》|“”|““|‘’|‘‘|（）",
-    trigger_right: "》|”|’|）",
-    replacement: { kind: 'function', ref: 'autopairJump' },
-    options: 'rF',
-    priority: 5,
-    description: '输入右侧配对符号时自动跳过，避免重复插入'
-  },
-  {
-    id: 'builtin-cjk-quote-key',
-    trigger: '[“”‘’]',
-    trigger_right: '[”’]?',
-    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
-    options: 'rF',
-    priority: 10,
-    description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
-  },
-  {
-    id: 'builtin-autopair-delete',
-    trigger: "[【（《「『“‘]",
-    trigger_right: "[】）》」』”’]",
-    replacement: { kind: 'function', ref: 'autopairDelete' },
-    options: 'drF',
-    priority: 10,
-    description: '删除全角括号/引号时同时删除配对',
-  },
-
   // ===== 基础转换 (priority 10) =====
   { id: 'builtin-conv-backtick', trigger: '··', replacement: '`$0`', priority: 10, description: '连续中文间隔号 ·· 转行内代码' },
   {
@@ -153,14 +124,6 @@ export const DEFAULT_BUILTIN_RULES: (SimpleRule & { id: string })[] = [
     priority: 40,
     description: '选中文字后输入 【/¥/￥ 包裹为 []/$$',
   },
-  {
-    id: 'builtin-sel-wrap-quotes',
-    trigger: `”’`,
-    replacement: { kind: 'function', ref: 'selWrapQuotes' },
-    options: 'sF',
-    priority: 40,
-    description: '选中文字后输入全角引号，配对引号包裹',
-  },
 
   // ===== 引用处理 (priority 50) =====
   { id: 'builtin-quote-convert', trigger: '((?:^|\\n)\\s*>*) ?[>》]', replacement: '[[1]]> $0', options: 'r', priority: 50, description: '输入 > 或 》 转为 Markdown 引用标记' },
@@ -204,10 +167,64 @@ export const RETIRED_BUILTIN_RULES: readonly (SimpleRule & { id: string })[] = [
     priority: 40,
     description: '选中文字后输入《（，配对括号包裹',
   },
+  // 以下 4 条已迁移至 vsidian 本体（括号/引号手打空对越过与退格同删、
+  // 中文弯引号右引号开新对/越过/正向选区包裹），统一退役并回收旧安装未改写副本：
+  {
+    id: 'builtin-autopair-jump',
+    trigger: "《》|“”|““|‘’|‘‘|（）",
+    trigger_right: "》|”|’|）",
+    replacement: { kind: 'function', ref: 'autopairJump' },
+    options: 'rF',
+    priority: 5,
+    description: '输入右侧配对符号时自动跳过，避免重复插入',
+  },
+  {
+    id: 'builtin-cjk-quote-key',
+    trigger: '[“”‘’]',
+    trigger_right: '[”’]?',
+    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+    options: 'rF',
+    priority: 10,
+    description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
+  },
+  {
+    id: 'builtin-cjk-quote-key',
+    trigger: '[“”‘’]',
+    trigger_right: '[”’]?',
+    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
+    options: 'rF',
+    priority: 10,
+    description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
+  },
+  {
+    id: 'builtin-autopair-delete',
+    trigger: "[【（《「『“‘]",
+    trigger_right: "[】）》」』”’]",
+    replacement: { kind: 'function', ref: 'autopairDelete' },
+    options: 'drF',
+    priority: 10,
+    description: '删除全角括号/引号时同时删除配对',
+  },
+  {
+    id: 'builtin-sel-wrap-quotes',
+    trigger: `“”‘’`,
+    replacement: { kind: 'function', ref: 'selWrapQuotes' },
+    options: 'sF',
+    priority: 40,
+    description: '选中文字后输入全角引号，配对引号包裹',
+  },
+  {
+    id: 'builtin-sel-wrap-quotes',
+    trigger: `”’`,
+    replacement: { kind: 'function', ref: 'selWrapQuotes' },
+    options: 'sF',
+    priority: 40,
+    description: '选中文字后输入全角引号，配对引号包裹',
+  },
 ]
 
-/** 退役内置规则 id 集（RETIRED_BUILTIN_RULES 的 id 投影） */
-export const RETIRED_BUILTIN_RULE_IDS: readonly string[] = RETIRED_BUILTIN_RULES.map((r) => r.id)
+/** 退役内置规则 id 集（RETIRED_BUILTIN_RULES 去重后的 id 投影） */
+export const RETIRED_BUILTIN_RULE_IDS: readonly string[] = [...new Set(RETIRED_BUILTIN_RULES.map((r) => r.id))]
 
 /** 递归键序归一（内容等价判定用：外部工具回写可重排键序） */
 function canonicalize(value: unknown): unknown {
@@ -236,166 +253,30 @@ export interface StripRetiredResult {
 
 /**
  * 退役回收（#56 装载路径统一口径——init 与外部重载同入口）：
- * id 命中退役快照且内容与出厂定义一致的副本回收；内容已改写或 id 不
- * 在退役集的条目原样保留。磁盘缺字段的精简形态（外部工具写出的
- * 最小条目）因内容签名不同而保留——回收方向保守，宁可保留不误删。
+ * id 命中退役快照且内容与出厂定义一致的副本回收（同 id 支持多份历史出厂
+ * 快照，enabled 差异不算改写）；内容已改写或 id 不在退役集的条目原样保留。
+ * 磁盘缺字段的精简形态（外部工具写出的最小条目）因内容签名不同而保留——
+ * 回收方向保守，宁可保留不误删。
  */
-// ===== 出厂定义演化迁移（#56：quotes 触发面收窄） =====
-//
-// sel-wrap-quotes 的 trigger 从四字符（“”‘’ 开闭引号）收窄为两闭引号
-//（”’）——开引号让位平台选区包裹。与退役回收不同，该条目仍在出厂清单，
-// 但 init 只补缺失 id，旧安装既有条目不会自动更新——旧装触发面比新装
-// 宽，行为不一致（#56 旧安装一致性口径）。装载路径（init 即外部重载
-// 同入口）对「可证明未改写」的旧条目做内容感知升级：与被取代定义内容
-// 一致（enabled 差异不算改写）→ 换成现役定义并保留 enabled；改写过的
-// 原样保留。
-//
-// 只改 description 的演化不登记在此：展示层按 id 走 i18n 映射，磁盘旧文案
-// 不呈现给用户。description 计入内容签名——此后演化该规则时登记的被取代
-// 定义带着当时的 description，此前只改过文案的旧安装条目与它签名不等，
-// 不会被认作「未改写」（对照表按 id 也只留一条签名）。
-
-/** #56 出厂定义演化前的被取代定义快照（升级判定对照） */
-export const SUPERSEDED_BUILTIN_RULES: readonly (SimpleRule & { id: string })[] = [
-  {
-    id: 'builtin-sel-wrap-quotes',
-    trigger: `“”‘’`,
-    replacement: { kind: 'function', ref: 'selWrapQuotes' },
-    options: 'sF',
-    priority: 40,
-    description: '选中文字后输入全角引号，配对引号包裹',
-  },
-]
-
-export interface UpgradeSupersededResult {
-  /** 升级后的规则列表（顺序保持；未命中条目原引用） */
-  rules: SimpleRule[]
-  /** 是否发生升级（调用方据此决定是否重写磁盘） */
-  changed: boolean
-}
-
-/**
- * 出厂定义演化迁移（#56 装载路径统一口径——init 与外部重载同入口）：
- * 与被取代定义内容一致的旧条目升级为现役出厂定义（enabled 取旧条目值
- * 保留）；内容已改写或 id 不在被取代集的条目原样保留。方向与退役回收
- * 一致保守——只在「证明未改写」时替换。
- */
-export function upgradeSupersededBuiltins(
-  rules: readonly SimpleRule[],
-  defaults: readonly (SimpleRule & { id: string })[] = DEFAULT_BUILTIN_RULES,
-): UpgradeSupersededResult {
-  const supersededSignatures = new Map(
-    SUPERSEDED_BUILTIN_RULES.map((r) => [r.id, ruleContentSignature(r)]),
-  )
-  const defaultsById = new Map(defaults.map((r) => [r.id, r]))
-  const out: SimpleRule[] = []
-  let changed = false
-  for (const rule of rules) {
-    const id = rule.id
-    const baseline = id !== undefined ? supersededSignatures.get(id) : undefined
-    const current = id !== undefined ? defaultsById.get(id) : undefined
-    if (baseline !== undefined && current !== undefined && ruleContentSignature(rule) === baseline) {
-      changed = true
-      out.push({ ...current, enabled: rule.enabled })
-      continue
-    }
-    out.push(rule)
-  }
-  return { rules: out, changed }
-}
-
 export function stripRetiredBuiltins(rules: readonly SimpleRule[]): StripRetiredResult {
-  const signatures = new Map(RETIRED_BUILTIN_RULES.map((r) => [r.id, ruleContentSignature(r)]))
+  const signaturesById = new Map<string, Set<string>>()
+  for (const r of RETIRED_BUILTIN_RULES) {
+    let set = signaturesById.get(r.id)
+    if (!set) {
+      set = new Set<string>()
+      signaturesById.set(r.id, set)
+    }
+    set.add(ruleContentSignature(r))
+  }
   const kept: SimpleRule[] = []
   let removed = false
   for (const rule of rules) {
-    const baseline = rule.id !== undefined ? signatures.get(rule.id) : undefined
-    if (baseline !== undefined && ruleContentSignature(rule) === baseline) {
+    const baselines = rule.id !== undefined ? signaturesById.get(rule.id) : undefined
+    if (baselines !== undefined && baselines.has(ruleContentSignature(rule))) {
       removed = true
       continue
     }
     kept.push(rule)
   }
   return { rules: kept, removed }
-}
-
-// ===== 出厂默认启用迁移（0.2.2：builtin-cjk-quote-key 由默认关改为默认开） =====
-//
-// 0.2.0/0.2.1 写盘的内置规则条目带 enabled: false；与 #56 退役/收窄同口径，
-// 装载路径对「可证明为旧出厂默认关且未改写」的副本升级为现役默认开启定义
-// （移除 enabled: false 并同步最新描述）。用户在设置页停用内置规则走
-// deleteBuiltinRule（移出 builtin-rules.json + 记入 deletedBuiltinRuleIds），
-// 不会留下 enabled: false 副本，停用后重启与重载都不会被本迁移复活。
-
-/** 旧版本出厂默认关闭、现已改为默认启用的内置规则快照（升级判定对照） */
-export const DEFAULT_ENABLED_MIGRATION_RULES: readonly (SimpleRule & { id: string })[] = [
-  {
-    id: 'builtin-cjk-quote-key',
-    trigger: '[“”‘’]',
-    trigger_right: '[”’]?',
-    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
-    options: 'rF',
-    priority: 10,
-    enabled: false,
-    description: '中文引号键兼容：空白段落开新引号，已有闭引号时跳过',
-  },
-  {
-    id: 'builtin-cjk-quote-key',
-    trigger: '[“”‘’]',
-    trigger_right: '[”’]?',
-    replacement: { kind: 'function', ref: 'cjkQuoteKey' },
-    options: 'rF',
-    priority: 10,
-    enabled: false,
-    description: '中文引号键兼容：右引号也能开新引号，已有闭引号时跳过',
-  },
-]
-
-export interface UpgradeDefaultEnabledResult {
-  /** 升级后的规则列表（顺序保持；未命中条目原引用） */
-  rules: SimpleRule[]
-  /** 是否发生升级（调用方据此决定是否重写磁盘） */
-  changed: boolean
-}
-
-/**
- * 默认启用迁移（装载与外部重载同入口）：
- * 仅当磁盘条目 enabled === false 且内容签名命中旧版出厂默认关快照时，
- * 替换为现役默认开启定义（不带 enabled: false）；已开启、已改写或已
- * 经由 deleteBuiltinRule 停用移出的条目均不受影响。
- */
-export function upgradeDefaultEnabledBuiltins(
-  rules: readonly SimpleRule[],
-  defaults: readonly (SimpleRule & { id: string })[] = DEFAULT_BUILTIN_RULES,
-): UpgradeDefaultEnabledResult {
-  const baselinesById = new Map<string, Set<string>>()
-  for (const r of DEFAULT_ENABLED_MIGRATION_RULES) {
-    let set = baselinesById.get(r.id)
-    if (!set) {
-      set = new Set<string>()
-      baselinesById.set(r.id, set)
-    }
-    set.add(ruleContentSignature(r))
-  }
-  const defaultsById = new Map(defaults.map((r) => [r.id, r]))
-  const out: SimpleRule[] = []
-  let changed = false
-  for (const rule of rules) {
-    const id = rule.id
-    const baselines = id !== undefined ? baselinesById.get(id) : undefined
-    const current = id !== undefined ? defaultsById.get(id) : undefined
-    if (
-      rule.enabled === false &&
-      baselines !== undefined &&
-      current !== undefined &&
-      current.enabled !== false &&
-      baselines.has(ruleContentSignature(rule))
-    ) {
-      changed = true
-      out.push({ ...current })
-      continue
-    }
-    out.push(rule)
-  }
-  return { rules: out, changed }
 }

@@ -38,10 +38,10 @@ function inputCtx(docText: string, cursor: number, overrides: Partial<TxContext>
 }
 
 describe('出厂规则数据完整性', () => {
-  it('规则数 19、id 唯一、各带描述', () => {
-    expect(DEFAULT_BUILTIN_RULES).toHaveLength(19)
+  it('规则数 15、id 唯一、各带描述', () => {
+    expect(DEFAULT_BUILTIN_RULES).toHaveLength(15)
     const ids = DEFAULT_BUILTIN_RULES.map((r) => r.id)
-    expect(new Set(ids).size).toBe(19)
+    expect(new Set(ids).size).toBe(15)
     for (const rule of DEFAULT_BUILTIN_RULES) {
       expect(rule.description, `${rule.id} 缺描述`).toBeTruthy()
     }
@@ -58,22 +58,25 @@ describe('出厂规则数据完整性', () => {
       byPriority.set(rule.priority ?? 100, (byPriority.get(rule.priority ?? 100) ?? 0) + 1)
     }
     expect(Object.fromEntries([...byPriority].sort(([a], [b]) => a - b))).toEqual({
-      3: 1, 5: 1, 10: 6, 15: 1, 30: 5, 40: 3, 50: 2,
+      3: 1, 10: 4, 15: 1, 30: 5, 40: 2, 50: 2,
     })
   })
 })
+
+/** 退役规则以用户规则 id 装载进引擎（验证退役后函数表在用户域仍可用） */
+function retiredUserEngine(retiredId: string, userId: string): RuleEngine {
+  const def = RETIRED_BUILTIN_RULES.find((r) => r.id === retiredId)!
+  const engine = new RuleEngine()
+  engine.addSimpleRules([{ ...def, id: userId }])
+  return engine
+}
 
 describe('用户规则引用 autopairInput 函数（#56 清退后用户域仍可用）', () => {
   // builtin-autopair-input 已随 #56 清退（平台符号补全兜底），但函数表
   // 本体保留——用户规则按引用形态消费时语义不变。此处以退役快照 + 用
   // 户 id 构造等价规则钉住。上游数据怪癖（原样保留）：触发类
   // [（《「『“”‘’《] 不含 【，但替换表 p 含 '【'——键入 【 不自动补全。
-  function userAutopairEngine(): RuleEngine {
-    const def = RETIRED_BUILTIN_RULES.find((r) => r.id === 'builtin-autopair-input')!
-    const engine = new RuleEngine()
-    engine.addSimpleRules([{ ...def, id: 'user-autopair-input' }])
-    return engine
-  }
+  const userAutopairEngine = () => retiredUserEngine('builtin-autopair-input', 'user-autopair-input')
   it.each([
     ['a（', 2, '（）'],
     ['好《', 2, '《》'],
@@ -105,39 +108,37 @@ describe('用户规则引用 autopairInput 函数（#56 清退后用户域仍可
   })
 })
 
-describe('builtin-autopair-jump（输入右配对符跳过，rF/5）', () => {
-  // 光标在配对内刚键入的右符之后（后置触发语义：配对由 autopair 先行
-  // 插入，用户再键入右符 → 光标在「左配对+右符」之后、原右配对之前）
+describe('用户规则引用 autopairJump 函数（退役后用户域仍可用）', () => {
+  const userJumpEngine = () => retiredUserEngine('builtin-autopair-jump', 'user-autopair-jump')
   it.each([
     ['《》》', 2, '《》'],
     ['（））', 2, '（）'],
     ['“””', 2, '“”'],
     ['‘’’', 2, '‘’'],
   ])('触发：%s 光标 %i → %s（吃掉重复右符）', (doc, cursor, expected) => {
-    const result = builtinEngine().process(inputCtx(doc, cursor))
+    const result = userJumpEngine().process(inputCtx(doc, cursor))
     expect(result?.newText).toBe(expected)
     expect(result?.matchRange).toEqual({ from: 0, to: cursor + 1 })
   })
 
   it('不触发：右侧是配对之外的字符', () => {
-    expect(builtinEngine().process(inputCtx('《》x', 3))).toBeNull()
+    expect(userJumpEngine().process(inputCtx('《》x', 3))).toBeNull()
   })
 
-  it('边界：右侧符号与配对端不匹配 → jump 放弃（配对补全已随 #56 清退，真宿主平台兜底）', () => {
-    // 左侧是 ‘’，刚键入 ”：右侧 ” 匹配右正则但不是 ‘’ 的配对端 → 函数
-    // 返回 undefined；出厂清单内再无 autopair-input 兜住 → 全链 null
-    const result = builtinEngine().process(inputCtx('‘’”', 2))
+  it('边界：右侧符号与配对端不匹配 → jump 放弃', () => {
+    const result = userJumpEngine().process(inputCtx('‘’”', 2))
     expect(result).toBeNull()
   })
 })
 
-describe('builtin-autopair-delete（删除配对，drF/10，触发管线归 #9）', () => {
+describe('用户规则引用 autopairDelete 函数（退役后用户域仍可用）', () => {
+  const userDeleteEngine = () => retiredUserEngine('builtin-autopair-delete', 'user-autopair-delete')
   it('Input 触发下不触发（类型门控）', () => {
-    expect(builtinEngine().process(inputCtx('【】', 2))).toBeNull()
+    expect(userDeleteEngine().process(inputCtx('【】', 2))).toBeNull()
   })
 
   it('共享路径冒烟：删除 【 时右侧恰为 】 → 连带删除', () => {
-    const engine = builtinEngine()
+    const engine = userDeleteEngine()
     const result = engine.process({
       kind: RuleType.Delete,
       docText: '【】',
@@ -151,7 +152,7 @@ describe('builtin-autopair-delete（删除配对，drF/10，触发管线归 #9�
   })
 
   it('共享路径边界：配对端不匹配 → 不触发', () => {
-    const engine = builtinEngine()
+    const engine = userDeleteEngine()
     const result = engine.process({
       kind: RuleType.Delete,
       docText: '【）',
@@ -298,7 +299,6 @@ describe('Delete 类内置规则（d/dr/30，触发管线归 #9）', () => {
   it('五条规则全部建模为 Delete 类', () => {
     const engine = builtinEngine()
     for (const id of [
-      'builtin-autopair-delete',
       'builtin-del-inline-formula',
       'builtin-del-highlight',
       'builtin-del-block-formula',
@@ -336,16 +336,13 @@ describe('Delete 类内置规则（d/dr/30，触发管线归 #9）', () => {
 })
 
 describe('SelectKey 类内置规则（s/sF/40，触发管线归 #9）', () => {
-  it('三条规则建模为 SelectKey 类且触发键解析正确（cjk-brackets 已随 #56 清退）', () => {
+  it('两条规则建模为 SelectKey 类且触发键解析正确（cjk-brackets 与 quotes 已清退至本体）', () => {
     const engine = builtinEngine()
     expect(engine.getRule('builtin-sel-wrap-backtick')?.triggerKeys).toEqual(['·'])
     expect(engine.getRule('builtin-sel-wrap-symbols')?.triggerKeys).toEqual(['【', '¥', '￥'])
-    // #56 收窄：开引号 “‘ 让位平台选区包裹，仅闭引号 ”‘ 在场
-    expect(engine.getRule('builtin-sel-wrap-quotes')?.triggerKeys).toEqual(['”', '’'])
     for (const id of [
       'builtin-sel-wrap-backtick',
       'builtin-sel-wrap-symbols',
-      'builtin-sel-wrap-quotes',
     ]) {
       expect(engine.getRule(id)?.type, `${id} 应为 SelectKey 类`).toBe(RuleType.SelectKey)
     }

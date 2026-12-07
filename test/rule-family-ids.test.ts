@@ -20,13 +20,19 @@ function mkRule(partial: Partial<SimpleRule>): SimpleRule {
 }
 
 describe('coveringBehaviorLocalIds（规则 → 覆盖行为族）', () => {
-  it('内置规则按种子 ruleIds 查表（单族）', () => {
+  it('内置规则按种子 ruleIds 与退役映射查表（单族）', () => {
     expect(
       coveringBehaviorLocalIds(mkRule({ id: 'builtin-fw2hw-double' }), true),
     ).toEqual(['01-punct-collapse'])
     expect(
       coveringBehaviorLocalIds(mkRule({ id: 'builtin-autopair-jump' }), true),
     ).toEqual(['02-autopair'])
+    expect(
+      coveringBehaviorLocalIds(mkRule({ id: 'builtin-cjk-quote-key' }), true),
+    ).toEqual(['02-autopair'])
+    expect(
+      coveringBehaviorLocalIds(mkRule({ id: 'builtin-autopair-delete' }), true),
+    ).toEqual(['06-delete-rules'])
     expect(
       coveringBehaviorLocalIds(mkRule({ id: 'builtin-sel-wrap-quotes' }), true),
     ).toEqual(['07-selectkey-rules'])

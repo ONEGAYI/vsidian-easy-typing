@@ -27,11 +27,11 @@ export const RULE_INPUT_FAMILY_SEEDS: readonly RuleFamilySeedData[] = [
     ruleIds: ['builtin-fw2hw-double'],
     userRuleType: RuleType.Input,
   },
-  // 优先级 5：配对跳过；优先级 10：中文引号键兼容。
-  // 通用配对补全仍交给平台（#56）。
+  // 配对补全、跳过与中文引号键兼容已全部迁移至平台本体；本族保留用于
+  // 承载用户自定义 Input 规则与改写过的历史退役副本（RETIRED_RULE_FAMILY_BY_ID）。
   {
     localId: '02-autopair',
-    ruleIds: ['builtin-autopair-jump', 'builtin-cjk-quote-key'],
+    ruleIds: [],
     userRuleType: RuleType.Input,
   },
   // 上游优先级 10：·· 转行内代码 / `· 升级代码块 / ￥$ 转公式 / 行首 》、 转换
@@ -61,11 +61,11 @@ export const RULE_INPUT_FAMILY_SEEDS: readonly RuleFamilySeedData[] = [
 
 /** #9 Delete/SelectKey 族种子（上游优先级 10+30 / 40；编号延续分层编码） */
 export const RULE_DELETE_SELECTKEY_FAMILY_SEEDS: readonly RuleFamilySeedData[] = [
-  // 上游优先级 10（autopair-delete）+ 30（五条联动删除）：删除成对结构一端时联动删除
+  // 上游优先级 30（五条联动删除）：删除成对结构一端时联动删除
+  // （builtin-autopair-delete 已迁移至平台本体）
   {
     localId: '06-delete-rules',
     ruleIds: [
-      'builtin-autopair-delete',
       'builtin-del-inline-formula',
       'builtin-del-highlight',
       'builtin-del-block-formula',
@@ -74,26 +74,29 @@ export const RULE_DELETE_SELECTKEY_FAMILY_SEEDS: readonly RuleFamilySeedData[] =
     ],
     userRuleType: RuleType.Delete,
   },
-  // 上游优先级 40：选中文本后按键包裹
+  // 上游优先级 40：选中文本后按键包裹（builtin-sel-wrap-quotes 已迁移至平台本体）
   {
     localId: '07-selectkey-rules',
     ruleIds: [
       'builtin-sel-wrap-backtick',
       'builtin-sel-wrap-symbols',
-      'builtin-sel-wrap-quotes',
     ],
     userRuleType: RuleType.SelectKey,
   },
 ]
 
 /**
- * #56 退役内置 id → 原属族 localId。改写过的退役副本被 stripRetiredBuiltins
+ * 退役内置 id → 原属族 localId。改写过的退役副本被 stripRetiredBuiltins
  * 保留在存储（内容有差异不回收），族解析按此映射保留其执行归属——与新
  * 装无关（新装磁盘没有这些 id）；未列出的退役 id 回退按触发类归族。
  */
 export const RETIRED_RULE_FAMILY_BY_ID: Readonly<Record<string, string>> = {
   'builtin-autopair-input': '02-autopair',
+  'builtin-autopair-jump': '02-autopair',
+  'builtin-cjk-quote-key': '02-autopair',
+  'builtin-autopair-delete': '06-delete-rules',
   'builtin-sel-wrap-cjk-brackets': '07-selectkey-rules',
+  'builtin-sel-wrap-quotes': '07-selectkey-rules',
 }
 
 /** 全部规则族种子（01–07，默认链序） */

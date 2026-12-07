@@ -48,15 +48,15 @@
 | ref | 签名 | 上游规则 id | 语义 |
 | --- | --- | --- | --- |
 | `autopairInput` | text | ~~builtin-autopair-input~~（#56 清退；函数面保留供用户规则引用） | 键入全角开符号补全配对（$0 落配对间） |
-| `autopairJump` | text | builtin-autopair-jump | 右侧恰为配对端时吃掉重复右符 |
-| `autopairDelete` | text | builtin-autopair-delete | 删除开符号且右侧为配对端 → 连带删除 |
-| `cjkQuoteKey` | text | 本组件 `builtin-cjk-quote-key` | 单次中文引号键输入：左侧无待闭合引号时右引号补对、已有闭引号时跳过 |
+| `autopairJump` | text | ~~builtin-autopair-jump~~（已迁至平台本体；函数面保留供用户规则引用） | 右侧恰为配对端时吃掉重复右符 |
+| `autopairDelete` | text | ~~builtin-autopair-delete~~（已迁至平台本体；函数面保留供用户规则引用） | 删除开符号且右侧为配对端 → 连带删除 |
+| `cjkQuoteKey` | text | ~~builtin-cjk-quote-key~~（已迁至平台本体；函数面保留供用户规则引用） | 单次中文引号键输入：左侧无待闭合引号时右引号补对、已有闭引号时跳过 |
 | `convFormula` | text | builtin-conv-formula | ￥/$ 组合转行内或块级公式 |
 | `convHw2fw` | text | builtin-conv-hw2fw | CJK 后半角标点转全角（默认关） |
 | `convLinestart` | text | builtin-conv-linestart | 行首 》 转引用、行首 、 转斜杠 |
 | `fw2hwDouble` | text | builtin-fw2hw-double | 连续两个相同全角标点转半角 |
 | `selWrapCjkBrackets` | selectKey | ~~builtin-sel-wrap-cjk-brackets~~（#56 清退；函数面保留供用户规则引用） | 选中后键入《（配对括号包裹 |
-| `selWrapQuotes` | selectKey | builtin-sel-wrap-quotes | 选中后键入全角引号配对包裹 |
+| `selWrapQuotes` | selectKey | ~~builtin-sel-wrap-quotes~~（已迁至平台本体；函数面保留供用户规则引用） | 选中后键入全角引号配对包裹 |
 | `selWrapSymbols` | selectKey | builtin-sel-wrap-symbols | 选中后键入【¥￥包裹 []/$$ |
 
 函数语义与上游函数体逐条对照（参数签名、捕获组消费、返回串标记、undefined 跳过）；仅两处无害收紧：上游对映射表缺键直接下标触发 TypeError 走运行时异常路径，本表显式返回 undefined（触发正则保证键在场，实际不可达）。
@@ -94,7 +94,7 @@
 | localId（默认链序） | 族 | 规则（上游优先级） |
 | --- | --- | --- |
 | `01-punct-collapse` | 全角标点连击转半角 | `builtin-fw2hw-double`（3） |
-| `02-autopair` | 括号引号自动配对 | `builtin-autopair-jump`（5）、`builtin-cjk-quote-key`（10，默认开）；通用补全由平台承接（#56） |
+| `02-autopair` | 括号引号自动配对 | 内置规则已全部迁移至平台本体（`RETIRED_RULE_FAMILY_BY_ID` 保留旧改写副本与用户规则归属） |
 | `03-symbol-convert` | 符号组合转换 | `builtin-conv-backtick`、`builtin-conv-codeblock`、`builtin-conv-formula`、`builtin-conv-linestart`（均 10） |
 | `04-punct-expand` | CJK 后半角转全角 | `builtin-conv-hw2fw`（15，数据态默认关） |
 | `05-quote` | 引用标记转换 | `builtin-quote-convert`、`builtin-quote-space`（均 50） |
@@ -256,9 +256,10 @@ CDP 用法注意（平台 `embedLiveCloseout.mjs` 实证注释）：`imeSetCompo
 | --- | --- | --- |
 | `builtin-sel-wrap-cjk-brackets`（《（→全角对包裹） | 选区包裹注册表覆盖，输出全同（呈现略异：平台保持原文选中，组件走 tabstop 组） | **清退**（完全重复，平台兜底同语义） |
 | `builtin-autopair-input`（全角开符补对） | 平台补全覆盖更广（含 `【`、英文符号、Markdown 触发符）且更保守（#151 右邻正文形态抑制）；组件无抑制、且 `”`/`’` 闭引号键入也补对（上游独有） | **清退**（收敛平台口径；”’ 补对损失记 B28，用户规则引用 `autopairInput` 函数面仍可用） |
-| `builtin-sel-wrap-quotes`（引号包裹） | 开引号 `“`/`‘` 平台覆盖（输出同）；闭引号 `”`/`’` 包裹组件独有（平台只认 open 字符） | **收窄**触发至闭引号 `”’`（开引号让位平台兜底） |
-| `builtin-autopair-jump`（键右侧符跳过） | 平台越过**只认自动补出的对**（autoclosePairs 来源标记）；组件认任意相邻对（手打/粘贴） | **保留**（语义域不同，无第二控制入口） |
-| `builtin-autopair-delete`（删开符连删） | 平台空对删除同样**只认自动来源** | **保留**（同上） |
+| `builtin-sel-wrap-quotes`（引号包裹） | 开引号 `“`/`‘` 与闭引号 `”`/`’` 均已由平台选区包裹正向覆盖 | **清退**（历史四字符与两字符快照均自动回收，函数面 `selWrapQuotes` 保留供用户规则引用） |
+| `builtin-autopair-jump`（键右侧符跳过） | 平台现对全部 12 项括号/引号统一放宽手打与粘贴空对的零写回越过 | **清退**（与平台合并，函数面 `autopairJump` 保留） |
+| `builtin-cjk-quote-key`（中文引号键兼容） | 平台现原生处理中文弯引号右引号开新对、跨行引文闭引号越过与右引号选区包裹 | **清退**（0.2.0 / 0.2.1 / 0.2.2 历史快照均自动回收，函数面 `cjkQuoteKey` 保留） |
+| `builtin-autopair-delete`（删开符连删） | 平台现对全部 12 项括号/引号统一放宽手打与粘贴空对退格同删两侧 | **清退**（与平台合并，函数面 `autopairDelete` 保留） |
 | `builtin-sel-wrap-symbols`（【→[]、¥→$$） | 符号转换语义；`【` 的平台兜底是全角对 `【】`（输出不同），`¥`/`￥` 平台无 | **保留** |
 | `builtin-sel-wrap-backtick`（·→``） | 平台无 `·` 注册 | **保留** |
 | Tabout 的 frontmatter `$`/`<>` | 平台 Tab 越界不覆盖该区域 | **保留**（票面既定） |
@@ -272,19 +273,14 @@ CDP 用法注意（平台 `embedLiveCloseout.mjs` 实证注释）：`imeSetCompo
 - **用户域零影响**（票面红线）：退役判定只作用于 builtin 文件的装载路径——与退役内置项同 id、同触发式、同函数引用的用户规则照常装载与执行；函数表本体（`autopairInput` / `selWrapCjkBrackets` 等）不随规则退役。契约由 `test/rule-retirement.test.ts` 钉住。
 - **族种子同步**：`02-autopair` 移除 `builtin-autopair-input`（jump 续任，引用 autopairInput 的用户规则仍归本族）、`07-selectkey-rules` 移除 `builtin-sel-wrap-cjk-brackets`（三条 sel-wrap-* 续任）。
 - **改写副本执行归属**（R1 修复）：族种子删除退役 id 后 `resolveRuleFamilies` 按 `seed.ruleIds` 过滤——改写副本会「保留在存储却退出执行链」。`RETIRED_RULE_FAMILY_BY_ID`（`rule-family-ids.ts`，退役 id → 原属族）让改写副本继续装载执行；规则页灰态判定（`coveringBehaviorLocalIds`）同口径归原属族。新装磁盘无退役 id，映射不引入任何条目。
-- **出厂定义演化迁移**（R1 修复，quotes 收窄的旧安装一致性）：init 只补缺失 id，旧安装既有 quotes 条目不会自动收窄（旧装触发面比新装宽）。`SUPERSEDED_BUILTIN_RULES` + `upgradeSupersededBuiltins`（`default-rules.ts`）对与被取代定义内容一致（enabled 差异不算）的旧条目升级为现役定义并保留 enabled；改写过的保留。装载与外部重载同入口同口径。
-- **出厂默认启用迁移（0.2.2，`builtin-cjk-quote-key` 默认开）**：0.2.0/0.2.1 写盘的 `builtin-cjk-quote-key` 带 `enabled: false`；`DEFAULT_ENABLED_MIGRATION_RULES` + `upgradeDefaultEnabledBuiltins`（`default-rules.ts`）在装载与外部重载入口对 `enabled === false` 且内容签名命中 0.2.0/0.2.1 出厂快照的未改写副本升级为现役默认开启定义（同步最新描述）；已开启、已改写或经 UI 停用移出（`deletedBuiltinRuleIds`）的条目原样保持，写盘失败同沿用 fail-open 语义。
-- **迁移持久化失败 fail-open**（R1 修复）：退役回收/演化升级的磁盘重写失败时，缓存填**迁移后**有效集合（读取到的数据不丢、规则照常可用），磁盘保留旧形态，下次 init 幂等重试迁移——不吞成「成功 + 空内置快照」。
+- **已停用清单同步清理**：`RuleStore.init()` 装载 `rule-state.json` 时过滤掉 `deletedBuiltinRuleIds` 中已退役的 id 并写盘，`rulesUi` 折叠区同时按可渲染条目计数，避免旧安装残留「已停用 (N)」却展开空白的幽灵状态。
+- **迁移持久化失败 fail-open**（R1 修复）：退役回收的磁盘重写失败时，缓存填**迁移后**有效集合（读取到的数据不丢、规则照常可用），磁盘保留旧形态，下次 init 幂等重试迁移——不吞成「成功 + 空内置快照」。
 
 ### 已知边界
 
 - 平台关闭其符号补全/包裹能力时，组件随包内置规则不再作为相同能力的隐式补位（清退即让位）；用户自行添加同类规则不受限（用户域红线）。
-- 平台补全在右邻非空白且非闭合字符时不补（#151），也不会用 `”`/`’` 开新对。后者可按下节局部兼容。
+- 平台补全在右邻非空白且非闭合字符时不补（#151），中文右引号开新对与引文越过均由平台本体承载。
 
-## 中文引号键兼容
+## 中文引号键与括号空对迁移至平台本体
 
-[上游 #64](https://github.com/Yaozhuwa/easy-typing-obsidian/issues/64) 在编辑器内把左右引号都作为配对触发符。Vsidian 版用默认启用的 `builtin-cjk-quote-key` 提供较窄的兼容行为，仍经 `02-autopair` 的 Input 规则管线，不重新启用已退役的通用补全规则；不需要时可在内置规则中停用。
-
-- 规则只处理单个引号的键入或定稿。光标左侧有待闭合的同类引号、右侧紧贴对应的闭引号时，键入同类任一端都越过右侧闭引号；引文可跨行。现有空对跳过规则优先。
-- 输入位置本身在正文（非代码、公式、表格及属性区），且左侧没有待闭合的同类引号、右侧到行尾只有半角空格或制表符时，`”`/`’` 作为新起点补成一对，位置不限：文档开头、空白段落、同一行紧接完整引文之后与其他行内位置同样生效。左侧有待闭合的同类引号（手动给未闭合的引文补写右引号即属此类），或右侧到行尾还有其他内容时，保留字面值。没有开引号的孤立闭引号不算待闭合。本规则不接管粘贴与选区替换。
-- 反向匹配使用平台语法查询，跳过代码、公式、表格及属性区内的字面引号。新起点不限定行首，行内任意位置收到右引号都会向左扫描到文档开头或额度用尽。单次输入的所有光标共用两种额度：累计语法查询行长度，以及读取上下文的 UTF-16 码元数。查找行界、核对右侧空白和反向匹配都计入读取额度。查询拒绝或预算耗尽且仍无法判定时，保留原输入。普通多光标键入的重复载荷按每光标一个引号处理；IME 多字定稿不拆分。
+`builtin-autopair-jump`、`builtin-cjk-quote-key`、`builtin-autopair-delete`、`builtin-sel-wrap-quotes` 四条规则的对应能力已全部下沉至 Vsidian 本体（`src/shared/symbols.ts` / `src/webview/symbolAutocomplete.ts` / `src/webview/symbolWrap.ts`）：所有括号与引号的手打/粘贴空对越过与退格同删、中文弯引号交替输出右引号 `”`/`’` 开新对、引文闭引号越过及右引号正向选区包裹均由平台原生承担。本组件将上述四条纳入 `RETIRED_BUILTIN_RULES`（含多版本历史快照），装载与外部重载时自动回收未改写副本；改写副本经 `RETIRED_RULE_FAMILY_BY_ID` 保留归属，函数表内 `autopairJump`/`autopairDelete`/`cjkQuoteKey`/`selWrapQuotes` 原样保留供用户自定义规则引用。

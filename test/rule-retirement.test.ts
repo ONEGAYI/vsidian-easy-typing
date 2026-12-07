@@ -14,11 +14,9 @@ import { describe, expect, it } from 'vitest'
 import { RuleEngine, RuleType, RuleScope } from '../src/rules/rule-engine'
 import {
   DEFAULT_BUILTIN_RULES,
-  DEFAULT_ENABLED_MIGRATION_RULES,
   RETIRED_BUILTIN_RULES,
   RETIRED_BUILTIN_RULE_IDS,
   stripRetiredBuiltins,
-  upgradeDefaultEnabledBuiltins,
 } from '../src/rules/default-rules'
 import { RuleStore, type RuleStoreIo } from '../src/rules/rule-store'
 import {
@@ -53,9 +51,15 @@ describe('出厂清单退役（#56）', () => {
     }
   })
 
-  it('sel-wrap-quotes 收窄触发至闭引号 ”’（开引号让位平台兜底）', () => {
-    const quotes = DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-sel-wrap-quotes')
-    expect(quotes?.trigger).toBe('”’')
+  it('全部 6 个退役 id 均已退出 DEFAULT_BUILTIN_RULES，含多版本快照回收', () => {
+    expect(RETIRED_BUILTIN_RULE_IDS).toEqual([
+      'builtin-autopair-input',
+      'builtin-sel-wrap-cjk-brackets',
+      'builtin-autopair-jump',
+      'builtin-cjk-quote-key',
+      'builtin-autopair-delete',
+      'builtin-sel-wrap-quotes',
+    ])
   })
 })
 
@@ -106,7 +110,7 @@ describe('RuleStore 装载回收（#56：新装 / 旧安装 / 重载一致口径
       retiredById.get('builtin-sel-wrap-cjk-brackets')!,
       DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-sel-wrap-symbols')!,
       retiredById.get('builtin-autopair-input')!,
-      DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-autopair-jump')!,
+      DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-conv-backtick')!,
     ]
     const { files, io } = memoryIo({
       'builtin-rules.json': JSON.stringify(legacy),
@@ -117,14 +121,14 @@ describe('RuleStore 装载回收（#56：新装 / 旧安装 / 重载一致口径
     await store.init()
     // 存活顺序保留在前，缺失出厂项按 init 补种在后；全集为当前出厂项
     const ids = store.getSnapshot().builtin.map((r) => r.id)
-    expect(ids.slice(0, 2)).toEqual(['builtin-sel-wrap-symbols', 'builtin-autopair-jump'])
+    expect(ids.slice(0, 2)).toEqual(['builtin-sel-wrap-symbols', 'builtin-conv-backtick'])
     expect(new Set(ids).size).toBe(DEFAULT_BUILTIN_RULES.length)
     for (const id of RETIRED_BUILTIN_RULE_IDS) expect(ids).not.toContain(id)
     // 磁盘被重写为回收后形态（外部工具直读看到的即新面）
     const onDisk = JSON.parse(files.get('builtin-rules.json')!) as { id: string }[]
     expect(onDisk.map((r) => r.id).slice(0, 2)).toEqual([
       'builtin-sel-wrap-symbols',
-      'builtin-autopair-jump',
+      'builtin-conv-backtick',
     ])
   })
 
@@ -258,16 +262,6 @@ function memoryIoBuiltinWriteFails(initial: Record<string, string> = {}) {
   return { files: base.files, io }
 }
 
-/** 旧安装 quotes 出厂定义（收窄前四字符形态，base 4a8f731 原样） */
-const legacyQuotes: SimpleRule = {
-  id: 'builtin-sel-wrap-quotes',
-  trigger: `“”‘’`,
-  replacement: { kind: 'function', ref: 'selWrapQuotes' },
-  options: 'sF',
-  priority: 40,
-  description: '选中文字后输入全角引号，配对引号包裹',
-}
-
 describe('改写副本执行归属（#56：保留 ≠ 只存不执行）', () => {
   it('改写的 cjk-brackets 副本：真实注册链 07 族仍可产出包裹计划', async () => {
     const modified = { ...retiredById.get('builtin-sel-wrap-cjk-brackets')!, trigger: '《「' }
@@ -299,7 +293,7 @@ describe('改写副本执行归属（#56：保留 ≠ 只存不执行）', () =>
     const { io } = memoryIo({
       'builtin-rules.json': JSON.stringify([
         modified,
-        DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-autopair-jump')!,
+        DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-conv-backtick')!,
       ]),
       'user-rules.json': '[]',
       'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
@@ -319,6 +313,51 @@ describe('改写副本执行归属（#56：保留 ≠ 只存不执行）', () =>
     expect(plan?.selection).toEqual({ anchor: 1, head: 1 })
   })
 
+  it('改写的新退役 4 条副本：按 RETIRED_RULE_FAMILY_BY_ID 仍归原属族执行', async () => {
+    const modJump = { ...retiredById.get('builtin-autopair-jump')!, priority: 4 }
+    const modCjk = { ...retiredById.get('builtin-cjk-quote-key')!, priority: 9 }
+    const modDel = { ...retiredById.get('builtin-autopair-delete')!, priority: 9 }
+    const modQuotes = { ...retiredById.get('builtin-sel-wrap-quotes')!, trigger: '“”' }
+    const { io } = memoryIo({
+      'builtin-rules.json': JSON.stringify([modJump, modCjk, modDel, modQuotes]),
+      'user-rules.json': '[]',
+      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
+    })
+    const store = new RuleStore(io)
+    await store.init()
+    const regs = registerWithSource({ builtin: store.getSnapshot().builtin, user: [] })
+
+    const autopair = regs.find((r) => r.id === '02-autopair')!
+    const jumpPlan = autopair.onInput({
+      userEvent: 'input.type',
+      inputText: '》',
+      replaced: null,
+      docUri: 'file:///a.md',
+      snapshot: { text: '《》》', selections: [{ anchor: 2, head: 2 }], version: 1, revision: 1 },
+    })
+    expect(jumpPlan?.changes).toEqual([{ offset: 0, length: 3, text: '《》' }])
+
+    const del = regs.find((r) => r.id === '06-delete-rules')!
+    const delPlan = del.onInput({
+      userEvent: 'delete.backward',
+      inputText: '',
+      replaced: { from: 0, to: 1, text: '【' },
+      docUri: 'file:///a.md',
+      snapshot: { text: '】', selections: [{ anchor: 0, head: 0 }], version: 1, revision: 1 },
+    })
+    expect(delPlan?.changes).toEqual([{ offset: 0, length: 1, text: '' }])
+
+    const sel = regs.find((r) => r.id === '07-selectkey-rules')!
+    const wrapPlan = sel.onInput({
+      userEvent: 'input.type',
+      inputText: '”',
+      replaced: { from: 0, to: 2, text: '甲乙' },
+      docUri: 'file:///a.md',
+      snapshot: { text: '”', selections: [{ anchor: 1, head: 1 }], version: 1, revision: 1 },
+    })
+    expect(wrapPlan?.changes).toEqual([{ offset: 0, length: 1, text: '“甲乙”' }])
+  })
+
   it('未改写副本回收后：新装形态的 07 族不装载退役 id（映射不复活）', async () => {
     const { io } = memoryIo()
     const store = new RuleStore(io)
@@ -336,58 +375,85 @@ describe('改写副本执行归属（#56：保留 ≠ 只存不执行）', () =>
   })
 })
 
-describe('quotes 出厂收窄迁移（#56：旧安装内容感知升级）', () => {
-  it('旧安装未改写 quotes：装载即收窄为闭引号、磁盘重写、enabled 保留', async () => {
+describe('4 条引号与配对规则整体退役回收（迁移至 vsidian 本体）', () => {
+  const cjkQuoteSnapshots = RETIRED_BUILTIN_RULES.filter((r) => r.id === 'builtin-cjk-quote-key')
+  const wrapQuoteSnapshots = RETIRED_BUILTIN_RULES.filter((r) => r.id === 'builtin-sel-wrap-quotes')
+  const jumpSnapshot = retiredById.get('builtin-autopair-jump')!
+  const deleteSnapshot = retiredById.get('builtin-autopair-delete')!
+
+  it('未改写的全部历史快照（含 0.2.0/0.2.1/0.2.2 与 quotes 四字/两字、任意 enabled 态）装载即回收', async () => {
+    const legacy: SimpleRule[] = [
+      ...cjkQuoteSnapshots.map((r) => ({ ...r, enabled: false })),
+      ...cjkQuoteSnapshots.map((r) => ({ ...r, enabled: true })),
+      ...wrapQuoteSnapshots,
+      { ...jumpSnapshot, enabled: true },
+      { ...deleteSnapshot, enabled: false },
+      DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-fw2hw-double')!,
+    ]
     const { files, io } = memoryIo({
-      'builtin-rules.json': JSON.stringify([legacyQuotes]),
+      'builtin-rules.json': JSON.stringify(legacy),
       'user-rules.json': '[]',
       'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
     })
     const store = new RuleStore(io)
     await store.init()
-    const quotes = store.getSnapshot().builtin.find((r) => r.id === 'builtin-sel-wrap-quotes')
-    expect(quotes?.trigger).toBe('”’')
-    const onDisk = JSON.parse(files.get('builtin-rules.json')!) as Array<{ id: string; trigger?: string }>
-    expect(onDisk.find((r) => r.id === 'builtin-sel-wrap-quotes')?.trigger).toBe('”’')
+    const ids = store.getSnapshot().builtin.map((r) => r.id)
+    for (const retiredId of [
+      'builtin-cjk-quote-key',
+      'builtin-sel-wrap-quotes',
+      'builtin-autopair-jump',
+      'builtin-autopair-delete',
+    ]) {
+      expect(ids, `${retiredId} 应已回收`).not.toContain(retiredId)
+    }
+    const onDiskIds = (JSON.parse(files.get('builtin-rules.json')!) as Array<{ id: string }>).map((r) => r.id)
+    expect(onDiskIds).not.toContain('builtin-cjk-quote-key')
+    expect(onDiskIds).not.toContain('builtin-sel-wrap-quotes')
+    expect(onDiskIds).not.toContain('builtin-autopair-jump')
+    expect(onDiskIds).not.toContain('builtin-autopair-delete')
   })
 
-  it('仅 enabled=false 的旧 quotes：内容一致 → 升级且 enabled 保持 false', async () => {
+  it('改写过内容的退役副本保留原样（不丢失用户修改）', async () => {
+    const rewrittenQuotes = { ...wrapQuoteSnapshots[0]!, trigger: '“‘’' }
+    const rewrittenCjk = { ...cjkQuoteSnapshots[0]!, priority: 25 }
     const { io } = memoryIo({
-      'builtin-rules.json': JSON.stringify([{ ...legacyQuotes, enabled: false }]),
+      'builtin-rules.json': JSON.stringify([rewrittenQuotes, rewrittenCjk]),
       'user-rules.json': '[]',
       'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
     })
     const store = new RuleStore(io)
     await store.init()
-    const quotes = store.getSnapshot().builtin.find((r) => r.id === 'builtin-sel-wrap-quotes')
-    expect(quotes?.trigger).toBe('”’')
-    expect(quotes?.enabled).toBe(false)
+    expect(store.getSnapshot().builtin.find((r) => r.id === 'builtin-sel-wrap-quotes')?.trigger).toBe('“‘’')
+    expect(store.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')?.priority).toBe(25)
   })
 
-  it('改写过的旧 quotes：不迁移（保留用户修改），开引号触发原样', async () => {
-    const rewritten = { ...legacyQuotes, trigger: '“‘’' }
-    const { io } = memoryIo({
-      'builtin-rules.json': JSON.stringify([rewritten]),
+  it('旧安装 deletedBuiltinRuleIds 残留已退役 id：装载时自动清理并写回 rule-state.json', async () => {
+    const { files, io } = memoryIo({
+      'builtin-rules.json': JSON.stringify(DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-conv-hw2fw')),
       'user-rules.json': '[]',
-      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
+      'rule-state.json': JSON.stringify({
+        deletedBuiltinRuleIds: ['builtin-cjk-quote-key', 'builtin-autopair-jump', 'builtin-conv-hw2fw'],
+      }),
     })
     const store = new RuleStore(io)
     await store.init()
-    const quotes = store.getSnapshot().builtin.find((r) => r.id === 'builtin-sel-wrap-quotes')
-    expect(quotes?.trigger).toBe('“‘’')
+    expect(store.getSnapshot().deletedBuiltinRuleIds).toEqual(['builtin-conv-hw2fw'])
+    const persistedState = JSON.parse(files.get('rule-state.json')!) as { deletedBuiltinRuleIds: string[] }
+    expect(persistedState.deletedBuiltinRuleIds).toEqual(['builtin-conv-hw2fw'])
   })
 
-  it('外部重载同策略：旧四字符列表经外部同步写回后重载同样收窄', async () => {
+  it('外部重载同策略：退役规则经外部同步写回后重载同样回收', async () => {
     const { files, io } = memoryIo()
     const store = new RuleStore(io)
     await store.init()
     files.set(
       'builtin-rules.json',
-      JSON.stringify([legacyQuotes, ...store.getSnapshot().builtin.filter((r) => r.id !== 'builtin-sel-wrap-quotes')]),
+      JSON.stringify([jumpSnapshot, cjkQuoteSnapshots[0]!, ...store.getSnapshot().builtin]),
     )
-    await store.init() // watcher 重载同入口
-    const quotes = store.getSnapshot().builtin.find((r) => r.id === 'builtin-sel-wrap-quotes')
-    expect(quotes?.trigger).toBe('”’')
+    await store.init()
+    const ids = store.getSnapshot().builtin.map((r) => r.id)
+    expect(ids).not.toContain('builtin-autopair-jump')
+    expect(ids).not.toContain('builtin-cjk-quote-key')
   })
 })
 
@@ -396,7 +462,7 @@ describe('迁移持久化失败（#56：不吞成成功空快照）', () => {
     const legacy = [
       retiredById.get('builtin-sel-wrap-cjk-brackets')!,
       retiredById.get('builtin-autopair-input')!,
-      legacyQuotes,
+      retiredById.get('builtin-sel-wrap-quotes')!,
       DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-fw2hw-double')!,
     ]
     const { files, io } = memoryIoBuiltinWriteFails({
@@ -408,7 +474,6 @@ describe('迁移持久化失败（#56：不吞成成功空快照）', () => {
     await expect(store.init()).resolves.toBeUndefined()
     const snap = store.getSnapshot().builtin
     for (const id of RETIRED_BUILTIN_RULE_IDS) expect(snap.map((r) => r.id)).not.toContain(id)
-    expect(snap.find((r) => r.id === 'builtin-sel-wrap-quotes')?.trigger).toBe('”’')
     // 磁盘仍为旧形态（写失败未落盘）
     const onDisk = JSON.parse(files.get('builtin-rules.json')!) as Array<{ id: string }>
     expect(onDisk).toHaveLength(4)
@@ -430,7 +495,7 @@ describe('迁移持久化失败（#56：不吞成成功空快照）', () => {
   it('写失败后恢复：下次 init 幂等重试迁移并落盘', async () => {
     const legacy = [
       retiredById.get('builtin-autopair-input')!,
-      legacyQuotes,
+      retiredById.get('builtin-cjk-quote-key')!,
       DEFAULT_BUILTIN_RULES.find((r) => r.id === 'builtin-fw2hw-double')!,
     ]
     const { files, io } = memoryIoBuiltinWriteFails({
@@ -446,90 +511,6 @@ describe('迁移持久化失败（#56：不吞成成功空快照）', () => {
     await store2.init()
     const onDisk = JSON.parse(good.files.get('builtin-rules.json')!) as Array<{ id: string; trigger?: string }>
     expect(onDisk.map((r) => r.id)).not.toContain('builtin-autopair-input')
-    expect(onDisk.find((r) => r.id === 'builtin-sel-wrap-quotes')?.trigger).toBe('”’')
-  })
-})
-
-describe('中文引号键兼容默认启用迁移（0.2.2：旧安装自动开启）', () => {
-  const [legacyV020, legacyV021] = DEFAULT_ENABLED_MIGRATION_RULES
-
-  it.each([
-    ['0.2.0', legacyV020!],
-    ['0.2.1', legacyV021!],
-  ])('%s 出厂默认关闭的未改写副本：装载自动升级为启用并落盘', async (_ver, legacy) => {
-    const { files, io } = memoryIo({
-      'builtin-rules.json': JSON.stringify([
-        legacy,
-        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
-      ]),
-      'user-rules.json': '[]',
-      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
-    })
-    const store = new RuleStore(io)
-    await store.init()
-    const migrated = store.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')
-    expect(migrated?.enabled).not.toBe(false)
-    expect(migrated?.description).toBe('中文引号键兼容：右引号也能开新引号，已有闭引号时跳过')
-    const onDisk = JSON.parse(files.get('builtin-rules.json')!) as SimpleRule[]
-    expect(onDisk.find((r) => r.id === 'builtin-cjk-quote-key')?.enabled).toBeUndefined()
-  })
-
-  it('已手动启用的副本不重复改写；已改写内容的副本保留 enabled=false', () => {
-    const alreadyEnabled: SimpleRule = { ...legacyV020!, enabled: true }
-    const res1 = upgradeDefaultEnabledBuiltins([alreadyEnabled])
-    expect(res1.changed).toBe(false)
-    expect(res1.rules[0]).toBe(alreadyEnabled)
-
-    const customized: SimpleRule = { ...legacyV021!, description: '自定义说明', enabled: false }
-    const res2 = upgradeDefaultEnabledBuiltins([customized])
-    expect(res2.changed).toBe(false)
-    expect(res2.rules[0]).toBe(customized)
-  })
-
-  it('迁移后经 UI 停用（deleteBuiltinRule）再重新 init：保持停用不复活', async () => {
-    const { files, io } = memoryIo({
-      'builtin-rules.json': JSON.stringify([
-        legacyV021!,
-        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
-      ]),
-      'user-rules.json': '[]',
-      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
-    })
-    const store = new RuleStore(io)
-    await store.init()
-    expect(await store.deleteBuiltinRule('builtin-cjk-quote-key')).toBe(true)
-
-    const reloaded = new RuleStore(memoryIo(Object.fromEntries(files.entries())).io)
-    await reloaded.init()
-    expect(reloaded.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')).toBeUndefined()
-    expect(reloaded.getSnapshot().deletedBuiltinRuleIds).toContain('builtin-cjk-quote-key')
-  })
-
-  it('迁移写盘失败时 fail-open（缓存启用）且下次 init 幂等落盘', async () => {
-    const { files, io } = memoryIoBuiltinWriteFails({
-      'builtin-rules.json': JSON.stringify([
-        legacyV020!,
-        ...DEFAULT_BUILTIN_RULES.filter((r) => r.id !== 'builtin-cjk-quote-key'),
-      ]),
-      'user-rules.json': '[]',
-      'rule-state.json': JSON.stringify({ deletedBuiltinRuleIds: [] }),
-    })
-    const store = new RuleStore(io)
-    await expect(store.init()).resolves.toBeUndefined()
-    expect(store.getSnapshot().builtin.find((r) => r.id === 'builtin-cjk-quote-key')?.enabled).not.toBe(false)
-    expect(
-      (JSON.parse(files.get('builtin-rules.json')!) as SimpleRule[]).find(
-        (r) => r.id === 'builtin-cjk-quote-key',
-      )?.enabled,
-    ).toBe(false)
-
-    const good = memoryIo(Object.fromEntries(files.entries()))
-    const store2 = new RuleStore(good.io)
-    await store2.init()
-    expect(
-      (JSON.parse(good.files.get('builtin-rules.json')!) as SimpleRule[]).find(
-        (r) => r.id === 'builtin-cjk-quote-key',
-      )?.enabled,
-    ).toBeUndefined()
+    expect(onDisk.map((r) => r.id)).not.toContain('builtin-cjk-quote-key')
   })
 })
