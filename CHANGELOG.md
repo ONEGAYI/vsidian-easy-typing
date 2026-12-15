@@ -6,9 +6,13 @@
 
 ## Unreleased - 开发中
 
+## 0.2.4 - 2026-12-15
+
+开启「智能退格键」后，退出空列表项时可以留在本行继续写正文。
+
 ### 改进
 
-- 智能退格分两步退出顶级空列表项：第一次只清除列表标记，光标留在本行；再按一次才与上一行合并。后续同级连续编号仍会随标记清除自动调整。
+- 在顶级空列表项末尾按一次退格，只清除标记；再按一次才与上一行合并。清除有序列表标记时，后续同级连续编号仍会自动调整。（[#80](https://github.com/ONEGAYI/vsidian-easy-typing/pull/80)）
 
 ## 0.2.3 - 2026-12-07
 
@@ -162,6 +166,7 @@ Easy Typing 0.1.2 修复自动格式化在行内代码、链接和公式周围�
 
 <!-- 变更链接 -->
 
+- [比较 v0.2.3 与 v0.2.4](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.3...v0.2.4)
 - [比较 v0.2.2 与 v0.2.3](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.2...v0.2.3)
 - [比较 v0.2.1 与 v0.2.2](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.1...v0.2.2)
 - [比较 v0.2.0 与 v0.2.1](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.0...v0.2.1)
