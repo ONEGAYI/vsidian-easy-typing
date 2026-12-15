@@ -21,22 +21,20 @@ function stateAt(doc: string, cursor: number): EditorState {
 }
 
 describe('决策 planBetterBackspace：绝对坐标换算', () => {
-  it('合并分支：删上一行末到当前行末，光标落上一行末尾', () => {
-    // `- a\n- `：行 0 to=3，行 1 to=6 → 删 [3,6]，光标 3
+  it('清除空列表项：只删本行标记，光标留在行首', () => {
     expect(planBetterBackspace(stateAt('- a\n- ', 6))).toEqual({
-      changes: [{ from: 3, to: 6, insert: '' }],
-      cursor: 3,
+      changes: [{ from: 4, to: 6, insert: '' }],
+      cursor: 4,
     })
   })
 
-  it('合并 + 重编号：变更按文档序（合并段在前、重编号整行替换在后）', () => {
-    // `1. a\n2. \n3. b`：合并删 [4,8]，`3. b`（9-12）替换为 `2. b`，光标 4
+  it('清标记 + 重编号：变更按文档序，保留换行', () => {
     expect(planBetterBackspace(stateAt('1. a\n2. \n3. b', 8))).toEqual({
       changes: [
-        { from: 4, to: 8, insert: '' },
+        { from: 5, to: 8, insert: '' },
         { from: 9, to: 13, insert: "2. b" },
       ],
-      cursor: 4,
+      cursor: 5,
     })
   })
 
@@ -122,12 +120,12 @@ describe('keymap Command betterBackspaceCommand：接管/透传与派发形态',
     expect(betterBackspaceCommand(view)).toBe(true)
     expect(calls).toHaveLength(1)
     // 派发形态对齐平台 stripListLayer 惯例（userEvent/scrollIntoView），
-    // 变更语义对齐上游（合并 + 重编号单笔事务，一次撤销整体回退）
+    // 清标记 + 重编号单笔事务，一次撤销整体回退
     expect(calls[0]!.changes).toEqual([
-      { from: 4, to: 8, insert: '' },
+      { from: 5, to: 8, insert: '' },
       { from: 9, to: 13, insert: "2. b" },
     ])
-    expect(calls[0]!.selection).toEqual({ anchor: 4, head: 4 })
+    expect(calls[0]!.selection).toEqual({ anchor: 5, head: 5 })
     expect(calls[0]!.userEvent).toBe('delete.backward')
     expect(calls[0]!.scrollIntoView).toBe(true)
   })
@@ -141,8 +139,19 @@ describe('keymap Command betterBackspaceCommand：接管/透传与派发形态',
       changes: plan.changes,
       selection: { anchor: plan.cursor, head: plan.cursor },
     })
-    expect(tr.state.doc.toString()).toBe('1. a\n2. b')
-    expect(tr.state.selection.main.head).toBe(4)
+    expect(tr.state.doc.toString()).toBe('1. a\n\n2. b')
+    expect(tr.state.selection.main.head).toBe(5)
+  })
+
+  it('文末有序空项第一次退格留空行，第二次交给编辑器合行', () => {
+    const { view, calls } = fakeView(stateAt('1. a\n2. ', 8))
+    expect(betterBackspaceCommand(view)).toBe(true)
+    const after = view.state.update(calls[0]!).state
+    expect(after.doc.toString()).toBe('1. a\n')
+    expect(after.selection.main.head).toBe(5)
+    const next = fakeView(after)
+    expect(betterBackspaceCommand(next.view)).toBe(false)
+    expect(next.calls).toHaveLength(0)
   })
 
   it('未命中：零派发并透传（return false 落穿平台 Backspace 链）', () => {

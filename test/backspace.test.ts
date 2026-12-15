@@ -134,17 +134,16 @@ describe('前缀解析 parseEmptyLinePrefix：空引用行形态', () => {
 // 清除与重编号（票面范围 2）——列表类型 × 上下文矩阵
 // =====================================================
 
-describe('空列表项清除：上下文分支（上游 backspaceEmptyListItem）', () => {
-  it('上一行是列表项 → 删除当前行合并到上一行末尾（含换行）', () => {
-    // 上游：prevListMatch 命中 → 删 prevLine.to 到 line.to（吃掉换行与整行）
-    expect(applied(['- a', '- '], 1)).toEqual({ text: '- a', cursor: 3 })
+describe('空列表项清除：只去标记，光标留在本行', () => {
+  it('上一行也是列表项时保留换行', () => {
+    expect(applied(['1. a', '2. '], 1)).toEqual({ text: '1. a\n', cursor: 5 })
+    expect(applied(['- a', '- '], 1)).toEqual({ text: '- a\n', cursor: 4 })
   })
 
-  it('上一行列表项的判定含四种有序/无序形态（上游 ^\\s*([-*+]|\\d+\\.)\\s 的 1) 扩展）', () => {
-    // 无序 → 有序空项；有序 → 无序空项；1) 与 1. 均认
-    expect(applied(['- a', '1. '], 1)).toEqual({ text: '- a', cursor: 3 })
-    expect(applied(['1. a', '- '], 1)).toEqual({ text: '1. a', cursor: 4 })
-    expect(applied(['1) a', '1) '], 1)).toEqual({ text: '1) a', cursor: 4 })
+  it('有序与无序混排、右括号分隔符同样保留换行', () => {
+    expect(applied(['- a', '1. '], 1)).toEqual({ text: '- a\n', cursor: 4 })
+    expect(applied(['1. a', '- '], 1)).toEqual({ text: '1. a\n', cursor: 5 })
+    expect(applied(['1) a', '1) '], 1)).toEqual({ text: '1) a\n', cursor: 5 })
   })
 
   it('上一行是普通文本 → 清空当前行内容（留空行，上游同）', () => {
@@ -165,51 +164,51 @@ describe('空列表项清除：上下文分支（上游 backspaceEmptyListItem�
 
 describe('有序列表重编号：同层后续项顺延（上游语义）', () => {
   it('删除有序空项后同层后续项各减一（1. 形态）', () => {
-    // 上游：删 2. 行后 3. 4. 顺延为 2. 3.
+    // 清除 2. 标记后 3. 4. 顺延为 2. 3.，不挪动所在行
     expect(applied(['1. a', '2. ', '3. b', '4. c'], 1)).toEqual({
-      text: '1. a\n2. b\n3. c',
-      cursor: 4,
+      text: '1. a\n\n2. b\n3. c',
+      cursor: 5,
     })
   })
 
   it('1) 形态同样顺延且保留分隔符（票面 1) 扩展）', () => {
     expect(applied(['1) a', '2) ', '3) b'], 1)).toEqual({
-      text: '1) a\n2) b',
-      cursor: 4,
+      text: '1) a\n\n2) b',
+      cursor: 5,
     })
   })
 
   it('编号不连续（跳号）即停——只顺延恰好连续的项（上游 expectedNextNumber 语义）', () => {
     // 3. 之后是 5.（期望 4.）→ 停，5. 保持
     expect(applied(['1. a', '2. ', '3. b', '5. c'], 1)).toEqual({
-      text: '1. a\n2. b\n5. c',
-      cursor: 4,
+      text: '1. a\n\n2. b\n5. c',
+      cursor: 5,
     })
   })
 
   it('缩进不同的后续项不重编号（同层限定）', () => {
     // 2. 删除后：3. 同层顺延为 2.；缩进的 4. 不动
     expect(applied(['1. a', '2. ', '3. b', '  4. c'], 1)).toEqual({
-      text: '1. a\n2. b\n  4. c',
-      cursor: 4,
+      text: '1. a\n\n2. b\n  4. c',
+      cursor: 5,
     })
   })
 
   it('后续遇到非有序行即停（无序项/普通文本都截断）', () => {
     expect(applied(['1. a', '2. ', '3. b', '- c'], 1)).toEqual({
-      text: '1. a\n2. b\n- c',
-      cursor: 4,
+      text: '1. a\n\n2. b\n- c',
+      cursor: 5,
     })
     expect(applied(['1. a', '2. ', '3. b', 'text'], 1)).toEqual({
-      text: '1. a\n2. b\ntext',
-      cursor: 4,
+      text: '1. a\n\n2. b\ntext',
+      cursor: 5,
     })
   })
 
   it('无序空项删除不触发重编号（上游 expectedNextNumber = null）', () => {
     expect(applied(['- a', '- ', '3. b'], 1)).toEqual({
-      text: '- a\n3. b',
-      cursor: 3,
+      text: '- a\n\n3. b',
+      cursor: 4,
     })
   })
 
@@ -224,8 +223,8 @@ describe('有序列表重编号：同层后续项顺延（上游语义）', () =
   it('多位数与多空格 gap：编号减一、分隔符与缩进原样保留', () => {
     // 10. → 9.（宽度不保——上游 replace 语义，写什么就是什么）
     expect(applied(['9. a', '10. ', '11. b'], 1)).toEqual({
-      text: '9. a\n10. b',
-      cursor: 4,
+      text: '9. a\n\n10. b',
+      cursor: 5,
     })
   })
 })

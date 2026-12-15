@@ -9,8 +9,8 @@
 // - 空列表项分支与重编号：src/keyboard_handlers.ts:376-437（backspaceEmptyListItem）
 //
 // 与上游的差异（语义对齐，形态与边界收紧处逐条记录）：
-// - 有序项支持 1) 分隔符（上游仅 1.——工单票面显式扩展；上一行列表
-//   判定与重编号扫描同步扩展，分隔符保留原文）。
+// - 顶级空列表项只清标记，保留换行；再次退格由编辑器合行。
+// - 有序项支持 1) 分隔符（上游仅 1.），重编号保留分隔符原文。
 // - 任务项（- [ ] / - [x]）纳入前缀解析（票面范围 1），但行为层**不
 //   命中**（上游空项正则本不含任务形态）——让位平台一次清整段前缀。
 // - 缩进空列表项（嵌套嫌疑）不接管——让位平台按语法树 dedent 升级；
@@ -37,8 +37,6 @@ const EMPTY_LIST_RE = /^(\s*)(?:([-*+])|(\d+)([.)])) $/
 const EMPTY_TASK_RE = /^(\s*)([-*+]) \[([ xX])\] ?$/
 /** > 串（连续，层间空格不认）+ 可选一个尾空格 + 行尾 */
 const EMPTY_QUOTE_RE = /^(\s*)(>+) ?$/
-/** 上一行是否列表项（上游 prevListMatch ^\s*([-*+]|\d+\.)\s 的 1) 扩展） */
-const LIST_LINE_RE = /^\s*(?:[-*+]|\d+[.)])\s/
 /** 上一行是否引用（任意层级任意内容，上游 prevQuoteMatch） */
 const QUOTE_LINE_RE = /^\s*(>+)/
 /** 有序项行（重编号扫描：同层顺延判定） */
@@ -86,10 +84,9 @@ export interface EmptyPrefixBackspacePlan {
 /**
  * 决策：空列表项/空引用行上、光标在行尾时的一次性清除计划。
  *
- * 命中面（返回计划，上游语义完整移植）：
- * - 顶级空列表项（缩进为空）：上一行是列表项 → 删当前行合并到上一行
- *   末尾；否则清空当前行内容（留空行）。有序项删除后同层后续连续项
- *   各减一（断号/缩进不同/非有序即停）。
+ * 命中面（返回计划）：
+ * - 顶级空列表项（缩进为空）：清空标记，光标留在本行行首。有序项
+ *   清除后同层后续连续项各减一（断号/缩进不同/非有序即停）。
  * - 空引用行（任意缩进与层级）：多级 + 上一行是完全相同的空引用行 →
  *   两行同时降一级（联降）；多级其他 → 当前行降一级；单级 + 上一行
  *   是引用 → 删当前行合并；否则清空当前行内容。
@@ -128,23 +125,9 @@ function planListClear(
   lineContent: string,
   prefix: Extract<EmptyLinePrefix, { type: 'list' }>,
 ): EmptyPrefixBackspacePlan {
-  const changes: BackspaceChange[] = []
-  let cursorPlanLine = cursorLine
-  let cursorPlanCol = 0
-
-  if (cursorLine > 0 && LIST_LINE_RE.test(lines[cursorLine - 1]!)) {
-    // 上一行是列表项：删上一行末到当前行末（吃掉换行与整行），光标
-    // 移到上一行末尾（上游同）
-    const prev = lines[cursorLine - 1]!
-    changes.push({ fromLine: cursorLine - 1, fromCol: prev.length, toLine: cursorLine, toCol: lineContent.length, insert: '' })
-    cursorPlanLine = cursorLine - 1
-    cursorPlanCol = prev.length
-  } else {
-    // 首行或上一行非列表：清空当前行内容（留空行）
-    changes.push({ fromLine: cursorLine, fromCol: 0, toLine: cursorLine, toCol: lineContent.length, insert: '' })
-    cursorPlanLine = cursorLine
-    cursorPlanCol = 0
-  }
+  const changes: BackspaceChange[] = [
+    { fromLine: cursorLine, fromCol: 0, toLine: cursorLine, toCol: lineContent.length, insert: '' },
+  ]
 
   // 重编号：当前行是有序项时，同层后续「恰好连续」的有序项各减一
   //（上游 expectedNextNumber 语义；无序项不触发）
@@ -164,7 +147,7 @@ function planListClear(
     expectedNextNumber++
   }
 
-  return { changes, cursorLine: cursorPlanLine, cursorCol: cursorPlanCol }
+  return { changes, cursorLine, cursorCol: 0 }
 }
 
 /** 空引用行清除（上游 backspaceEmptyQuote） */
