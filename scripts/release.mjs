@@ -55,6 +55,7 @@ const REQUIRED_ROOT = ['extension.vsixmanifest', '[content_types].xml']
 // （css: ['dist/settings.css']），缺失则规则管理页无样式。
 const REQUIRED_RUNTIME = [
   'package.json',
+  'media/icon-256.png',
   'readme.md',
   'readme.en.md', // #19 双语 README——vsce 对仓库 README.en.md 自动打入
   'changelog.md', // vsce 对仓库 CHANGELOG.md 自动打入（实测小写形态）
@@ -150,7 +151,8 @@ export function inspectVsixEntries(entries) {
     if (/^extension\//.test(lower)) {
       const rel = lower.slice('extension/'.length)
       const top = rel.split('/')[0]
-      if (top && !ALLOWED_TOP.has(top)) {
+      // media/ 按完整路径放行，避免把设计源文件一并打包。
+      if (top && !ALLOWED_TOP.has(top) && !REQUIRED_RUNTIME.includes(rel)) {
         errors.push(`未知顶层条目 ${e.name}（新根级资产须登记白名单；本地工具/日志应进 .vscodeignore 排除）`)
         continue
       }
