@@ -4,7 +4,7 @@
   "displayName": "Vsidian Easy Typing",
   "icon": "media/icon-256.png",
   "description": "Input experience add-on for Vsidian: smart CJK/Latin spacing, punctuation and pair conversion, editable enhancements, and a customizable text transform rule engine. Ported from easy-typing-obsidian.",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "license": "MIT",
   "repository": {
     "type": "git",

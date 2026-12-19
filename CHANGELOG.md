@@ -6,9 +6,13 @@
 
 ## Unreleased - 开发中
 
+## 0.2.5 - 2026-12-19
+
+Vsidian Easy Typing 换上了蓝紫折带图标，功能和设置保持不变。
+
 ### 改进
 
-- 在 VS Code 扩展列表中使用括号与光标图标，方便辨认 Easy Typing。
+- 在 VS Code 扩展列表和 Marketplace 中，可通过成对括号与光标图标辨认 Easy Typing。（[#81](https://github.com/ONEGAYI/vsidian-easy-typing/pull/81)）
 
 ## 0.2.4 - 2026-12-15
 
@@ -170,6 +174,7 @@ Easy Typing 0.1.2 修复自动格式化在行内代码、链接和公式周围�
 
 <!-- 变更链接 -->
 
+- [比较 v0.2.4 与 v0.2.5](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.4...v0.2.5)
 - [比较 v0.2.3 与 v0.2.4](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.3...v0.2.4)
 - [比较 v0.2.2 与 v0.2.3](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.2...v0.2.3)
 - [比较 v0.2.1 与 v0.2.2](https://github.com/ONEGAYI/vsidian-easy-typing/compare/v0.2.1...v0.2.2)
